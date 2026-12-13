@@ -4,6 +4,10 @@ using System.Linq;
 using UnityEditor;
 using UnityEditor.IMGUI.Controls;
 using UnityEngine;
+#if UNITY_6000_2_OR_NEWER
+// Unity 6.2 made the IMGUI tree view classes generic and deprecated the old names.
+using TreeViewState = UnityEditor.IMGUI.Controls.TreeViewState<int>;
+#endif
 
 namespace UltimateLazy.Tools.Editor
 {
@@ -40,7 +44,6 @@ namespace UltimateLazy.Tools.Editor
 
         private float _sidebarWidth = 200f;
         private bool _isResizing;
-        private float _resizeHandleWidth = 5f;
 
         public void ChangeTab(string tabName)
         {
