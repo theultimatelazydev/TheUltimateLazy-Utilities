@@ -4,12 +4,13 @@
 
 [![Unity](https://img.shields.io/badge/Unity-2021.2%2B-black?logo=unity)](https://unity.com/)
 [![UPM](https://img.shields.io/badge/UPM-dev.theultimatelazy.utilities-blue)](https://docs.unity3d.com/Manual/upm-git.html)
-[![Version](https://img.shields.io/badge/version-0.4.0-orange)](package.json)
+[![Version](https://img.shields.io/badge/version-0.5.0-orange)](package.json)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE.md)
 
 A small, dependency-free Unity package with editor tooling and runtime bits I kept
 copy-pasting between projects: a self-populating tools window, a `link.xml` generator,
-Git and Perforce helpers for the editor, a customizable Unity window title, a build stamp
+a spreadsheet-like window for game data, Git and Perforce helpers for the editor, a
+customizable Unity window title, a build stamp
 that tells a build which commit it came from, helpers for build scripts, a safe area
 component for UI, and a couple of 2D grayscale shaders for both the Built-in and Universal
 render pipelines.
@@ -65,6 +66,7 @@ menu-item sprawl.
 | **Log Git Commits** | `… ▸ Log Git Commits` | Logs every commit on the current branch since it diverged from its base branch. |
 | **Git info API** | `UltimateLazy.Tools.Editor.GitUtils`, `GitInfoEditor` | Branch name, commit hash, remote URL, arbitrary Git commands — from editor scripts. |
 | **Perforce info API** | `UltimateLazy.Tools.Editor.PerforceUtils`, `PerforceInfoEditor` | Current stream and arbitrary `p4` commands, with a timeout so a slow server never freezes the editor. |
+| **Game Data window** | `… ▸ Game Data` | Edits game data like a spreadsheet: a tab per table, a row per asset or list element, a cell per field, and a list of what is wrong with the data. |
 | **Build stamp** | `UltimateLazy.Tools.BuildStamp` | Tells the running game which Git commit and branch it was built from, whether there were uncommitted changes, and when it was built. |
 | **Build script helpers** | `UltimateLazy.Tools.Editor.BuildUtils` | Command line arguments, exit codes, zipping the build and writing its SHA-256 checksum. |
 | **Safe Area** | `Add Component ▸ The Ultimate Lazy Dev ▸ Safe Area` | Keeps a UI rect clear of notches, rounded corners and the home indicator. |
@@ -80,6 +82,10 @@ menu-item sprawl.
 imports three small example tabs and three windows that host them (sidebar layout, toolbar
 layout, and a hand-rolled window) under `Assets/Samples`. They show up in
 `Tools ▸ The Ultimate Lazy Dev ▸ Examples`.
+
+`… ▸ Samples ▸ Game Data` imports three example tables, a form and their assets for the
+[Game Data window](#game-data-window). A few of the values are wrong on purpose, so the
+window has problems to show.
 
 ---
 
@@ -300,6 +306,116 @@ for any other command line tool.
 
 ---
 
+## Game Data window
+
+`Tools ▸ The Ultimate Lazy Dev ▸ Game Data` shows the data of a data-driven game the way a
+spreadsheet would: a tab per table, a row per entry, a cell per field. You say what is a
+table in your code, and the window builds itself from that. There is no editor code to
+write, and a new field shows up as a new column.
+
+```csharp
+using UltimateLazy.Tools.GameData;
+using UnityEngine;
+
+[CreateAssetMenu]
+[GameDataTable("Enemies", GroupBy = nameof(kind))]
+public class EnemyData : ScriptableObject
+{
+    public EnemyKind kind;
+    [Min(1)] public int health = 10;
+    [Min(0)] public float speed = 1f;
+    [GameDataRequired] public ItemData drop;
+}
+```
+
+Every `EnemyData` asset in the project is now a row of the **Enemies** tab.
+
+### What can be a tab
+
+| Put this | On | And you get |
+| --- | --- | --- |
+| `[GameDataTable("Enemies")]` | A ScriptableObject class | One row per asset of that class. |
+| `[GameDataTable("Levels")]` | A list or array field of a ScriptableObject | One row per element of the list. |
+| `[GameDataForm("Globals")]` | A ScriptableObject class | The asset shown as a form, for settings that exist once. |
+
+`GameDataTable` options:
+
+| Option | What it does |
+| --- | --- |
+| `Order` | Tabs are sorted by it, lowest first. |
+| `GroupBy` | Name of a field. Rows with the same value are shown together under a heading. |
+| `NameField` | For a list table: the text field that names the row. A field called `name`, `id` or `title` is used when you don't say. |
+
+### Columns
+
+Every field Unity saves becomes a column when its value fits in a cell: numbers, text,
+toggles, enums, references to other assets, vectors, colors, curves and gradients. Lists
+and nested objects don't fit, so they are edited in a panel below the table when a single
+row is selected.
+
+| Attribute on a field | What it does |
+| --- | --- |
+| `[GameDataColumn(Title = "On", Width = 40, Order = 1)]` | Changes the heading, the width or the position of the column. |
+| `[GameDataHide]` | Leaves the field out of the window. `[HideInInspector]` does the same. |
+
+### Finding what is wrong
+
+The window checks the data as you edit. A row with a problem gets a warning or error
+icon, the cell is tinted, the tab shows the icon too, and everything is listed at the
+bottom. Click a line to jump to its row.
+
+| Check | How to ask for it |
+| --- | --- |
+| A number is too low | Unity's `[Min(1)]` |
+| A number is out of range | Unity's `[Range(1, 10)]` |
+| A reference or a text is empty | `[GameDataRequired]` |
+| Anything else | Implement `IGameDataValidated` |
+
+```csharp
+public class EnemyData : ScriptableObject, IGameDataValidated
+{
+    public float speed;
+
+    public void Validate(GameDataIssues issues)
+    {
+        if (speed <= 0f)
+        {
+            issues.Warning("Speed is 0, so it never moves", nameof(speed));
+        }
+    }
+}
+```
+
+`IGameDataValidated` works on an asset, on a list element, and on the asset that holds a
+list table (for problems about the table as a whole, such as two rows with the same name).
+
+The same checks can run from code, for example to stop a build while the data has errors:
+
+```csharp
+using UltimateLazy.Tools.Editor;
+
+foreach (var problem in GameDataValidation.ValidateAll())
+{
+    Debug.LogWarning(problem, problem.Asset);
+}
+
+if (GameDataValidation.HasErrors()) { /* fail the build */ }
+```
+
+### Editing
+
+- Type in any cell. Changes go through Unity's undo.
+- **Add Row** creates a new asset next to the selected one, or a new element at the end
+  of the list.
+- Right-click a row to duplicate, rename, delete or find it in the Project window.
+  Deleting an asset row moves the file to the system trash.
+- Double-click a row to select its asset.
+- The search box filters rows by name.
+
+To try it with ready-made data, import the **Game Data** sample from the Package Manager.
+
+---
+
 ## Build stamp
 
 `BuildStamp` tells the running game where it came from, so a bug report, a debug overlay
@@ -467,6 +583,9 @@ image.material = isLocked ? grayscaleMaterial : null;
 ├── BuildStamp/
 │   ├── Runtime/                 # BuildStamp
 │   └── Editor/                  # Fills the stamp in the Editor and on every build
+├── GameData/
+│   ├── Runtime/                 # GameDataTable and the other attributes, IGameDataValidated
+│   └── Editor/                  # Game Data window, validation
 ├── Editor/
 │   ├── DynamicWindowEditor/     # IUltimateLazyToolWindowTab, window base, tree view
 │   ├── About/                   # About tab
@@ -482,7 +601,8 @@ image.material = isLocked ? grayscaleMaterial : null;
 ├── UI/
 │   └── Runtime/                 # SafeArea
 ├── Samples~/
-│   └── DynamicWindowEditor/     # Example tabs and windows
+│   ├── DynamicWindowEditor/     # Example tabs and windows
+│   └── GameData/                # Example tables, a form and their assets
 ├── Skills~/
 │   └── ultimate-lazy-utilities/ # Claude skill (SKILL.md)
 ├── CHANGELOG.md
@@ -497,6 +617,8 @@ image.material = isLocked ? grayscaleMaterial : null;
 | `UltimateLazy.Tools.BuildStamp` | All | `UltimateLazy.Tools` |
 | `UltimateLazy.Tools.BuildStamp.Editor` | Editor only | `UltimateLazy.Tools.Editor` |
 | `UltimateLazy.Tools.UI` | All | `UltimateLazy.Tools.UI` |
+| `UltimateLazy.Tools.GameData` | All | `UltimateLazy.Tools.GameData` |
+| `UltimateLazy.Tools.GameData.Editor` | Editor only | `UltimateLazy.Tools.Editor` |
 
 ### Turning a module off
 
@@ -508,6 +630,7 @@ Symbols**. The assembly is then not compiled at all, in the Editor or in builds.
 | --- | --- |
 | `ULTIMATE_LAZY_NO_BUILD_STAMP` | `BuildStamp` and the build step that fills it. |
 | `ULTIMATE_LAZY_NO_UI` | `SafeArea`. |
+| `ULTIMATE_LAZY_NO_GAME_DATA` | The Game Data window and its attributes. |
 
 ---
 
@@ -517,6 +640,7 @@ Symbols**. The assembly is then not compiled at all, in the Editor or in builds.
 Tools/
 └── The Ultimate Lazy Dev/
     ├── Ultimate Lazy Tools            opens the window
+    ├── Game Data                      opens the Game Data window
     ├── ─────────
     ├── Editor Window Title Modifier   opens the window on that tab
     ├── Link XML Editor                opens the window on that tab
@@ -540,7 +664,8 @@ the window on a tab.
 - [x] Ship the `Samples~/DynamicWindowEditor` sample declared in `package.json`
 - [ ] Grayscale variant for Sprite Renderer material property blocks (no material instancing)
 - [ ] More runtime utilities (extension methods, singletons, object pooling)
-- [ ] A spreadsheet-style window for editing game data assets
+- [x] A spreadsheet-style window for editing game data assets
+- [ ] Game Data: CSV export and import, editing several rows at once, sorting by column
 - [x] Tagged releases so consumers can pin versions
 
 ## Contributing

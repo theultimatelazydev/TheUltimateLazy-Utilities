@@ -1,6 +1,6 @@
 {
   "name": "dev.theultimatelazy.utilities",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "displayName": "The Ultimate Lazy Utilities",
   "description": "I compiled a bunch of utilities for Unity in this package so I don't have to keep rewriting them.",
   "keywords": [
@@ -11,7 +11,8 @@
     "perforce",
     "editor",
     "build",
-    "safe area"
+    "safe area",
+    "game data"
   ],
   "author": {
     "name": "The Ultimate Lazy Dev",
@@ -35,6 +36,11 @@
       "displayName": "Dynamic Window Editor",
       "description": "Contains examples of the dynamic window editor",
       "path": "Samples~/DynamicWindowEditor"
+    },
+    {
+      "displayName": "Game Data",
+      "description": "Example tables, a form and their assets for the Game Data window",
+      "path": "Samples~/GameData"
     }
   ]
 }

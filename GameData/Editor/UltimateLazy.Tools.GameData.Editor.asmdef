@@ -1,0 +1,21 @@
+{
+    "name": "UltimateLazy.Tools.GameData.Editor",
+    "rootNamespace": "UltimateLazy.Tools.Editor",
+    "references": [
+        "UltimateLazy.Tools.GameData",
+        "UltimateLazy.Tools.Editor"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "!ULTIMATE_LAZY_NO_GAME_DATA"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

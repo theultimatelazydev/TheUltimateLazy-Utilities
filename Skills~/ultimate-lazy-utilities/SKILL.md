@@ -1,6 +1,6 @@
 ---
 name: ultimate-lazy-utilities
-description: Use in a Unity project that has the dev.theultimatelazy.utilities package when writing editor tooling. Covers adding a tab or a window to the Ultimate Lazy Tools window, reading Git or Perforce info from editor scripts (branch, commit hash, stream), running git or p4 commands, changing the Editor window title template, keeping link.xml in sync, showing which commit a build came from, writing command line build scripts, and fitting UI to the safe area. Check here before writing a new EditorWindow, a Process wrapper around git, or a build step that stamps a commit.
+description: Use in a Unity project that has the dev.theultimatelazy.utilities package when writing editor tooling. Covers adding a tab or a window to the Ultimate Lazy Tools window, reading Git or Perforce info from editor scripts (branch, commit hash, stream), running git or p4 commands, changing the Editor window title template, keeping link.xml in sync, making game data (ScriptableObjects and lists) editable as tables in the Game Data window, showing which commit a build came from, writing command line build scripts, and fitting UI to the safe area. Check here before writing a new EditorWindow, a Process wrapper around git, or a build step that stamps a commit.
 ---
 
 # The Ultimate Lazy Utilities
@@ -8,8 +8,8 @@ description: Use in a Unity project that has the dev.theultimatelazy.utilities p
 Helpers from the `dev.theultimatelazy.utilities` package. The editor tools are in the
 `UltimateLazy.Tools.Editor` namespace and assembly, so code that calls them must live in an
 `Editor` folder or an editor-only assembly definition that references
-`UltimateLazy.Tools.Editor`. The runtime parts (`BuildStamp`, `SafeArea`) have their own
-assemblies and are covered at the end.
+`UltimateLazy.Tools.Editor`. The runtime parts (`BuildStamp`, `SafeArea`, the Game Data
+attributes) have their own assemblies and are covered at the end.
 
 Confirm the package is installed before relying on it: look for
 `dev.theultimatelazy.utilities` in `Packages/manifest.json` (or a folder with that name
@@ -150,9 +150,34 @@ the controls to it. Keep full-screen backgrounds outside. Do not write another s
 script. Each edge has a toggle (`_left`, `_right`, `_top`, `_bottom`). The component
 drives the anchors, so do not set them from other code.
 
+## Game data tables
+
+Do not write a custom editor window to edit lists of ScriptableObjects or balance values.
+Mark the data and it shows up in `Tools > The Ultimate Lazy Dev > Game Data`. The
+attributes are in `UltimateLazy.Tools.GameData` (runtime assembly
+`UltimateLazy.Tools.GameData`, reference it from assembly definitions).
+
+| Need | Use |
+| --- | --- |
+| One row per asset of a class | `[GameDataTable("Enemies")]` on the ScriptableObject class |
+| One row per element of a list | `[GameDataTable("Levels")]` on a `List<T>` or array field of a ScriptableObject; `T` is a `[Serializable]` class |
+| Settings that exist once, as a form | `[GameDataForm("Globals")]` on the ScriptableObject class |
+| Tab order, grouping, row name | `Order = 1`, `GroupBy = nameof(kind)`, `NameField = nameof(Entry.title)` on `GameDataTable` |
+| Column heading, width, position | `[GameDataColumn(Title = "On", Width = 40, Order = 1)]` on the field |
+| Keep a field out of the window | `[GameDataHide]` |
+| Error while a reference or text is empty | `[GameDataRequired]` |
+| Number limits | Unity's `[Min]` and `[Range]`, which the window reports as errors |
+| Any other rule | Implement `IGameDataValidated.Validate(GameDataIssues issues)` and call `issues.Error(message, nameof(field))` or `issues.Warning(...)` |
+
+Columns come from the serialized fields; lists and nested objects are edited in a panel
+below the table. `IGameDataValidated` works on the asset, on a list element, and on the
+asset that holds a list table (for rules about the whole table). From editor code,
+`GameDataValidation.ValidateAll()` returns every problem and `GameDataValidation.HasErrors()`
+tells whether to stop a build; `GameDataWindow.Open("Enemies")` opens the window on a tab.
+
 ## Modules can be turned off
 
 A project can leave a runtime module out with a scripting define symbol:
-`ULTIMATE_LAZY_NO_BUILD_STAMP` or `ULTIMATE_LAZY_NO_UI`. If `BuildStamp` or `SafeArea`
-does not resolve, check the Player settings for these symbols before assuming the package
+`ULTIMATE_LAZY_NO_BUILD_STAMP`, `ULTIMATE_LAZY_NO_UI` or `ULTIMATE_LAZY_NO_GAME_DATA`. If
+`BuildStamp`, `SafeArea` or the `GameData` attributes do not resolve, check the Player settings for these symbols before assuming the package
 is missing.

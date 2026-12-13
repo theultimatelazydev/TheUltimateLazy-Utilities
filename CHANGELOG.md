@@ -3,6 +3,24 @@
 All notable changes to this package are documented in this file. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the package uses [Semantic Versioning](https://semver.org/).
 
+## [0.5.0] - 2026-12-13
+
+### Added
+
+- **Game Data window** (`Tools ▸ The Ultimate Lazy Dev ▸ Game Data`): edits game data
+  like a spreadsheet, with a tab per table, a row per entry and a cell per field. Tables
+  are declared in code with `[GameDataTable]` on a ScriptableObject class (a row per
+  asset) or on a list field (a row per element); `[GameDataForm]` shows an asset as a
+  form. Columns are generated from the fields.
+- Game Data validation: `[Min]`, `[Range]`, `[GameDataRequired]` and your own checks
+  through `IGameDataValidated`, shown on the row, the cell and the tab, and listed at
+  the bottom of the window. `GameDataValidation.ValidateAll()` runs the same checks from
+  code.
+- Game Data editing: undo, add, duplicate, rename and delete rows, grouping, search, and
+  a panel for fields that don't fit in a cell.
+- A **Game Data** sample with three tables, a form and their assets.
+- The `ULTIMATE_LAZY_NO_GAME_DATA` scripting define symbol leaves the module out.
+
 ## [0.4.0] - 2026-12-13
 
 ### Added

@@ -1,0 +1,16 @@
+{
+    "name": "UltimateLazy.Tools.GameData",
+    "rootNamespace": "UltimateLazy.Tools.GameData",
+    "references": [],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "!ULTIMATE_LAZY_NO_GAME_DATA"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

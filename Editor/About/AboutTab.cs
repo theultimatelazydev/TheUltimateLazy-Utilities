@@ -84,6 +84,15 @@ namespace UltimateLazy.Tools.Editor
                     + "command line tool."
             ),
             new Feature(
+                "Game Data window",
+                "Tools > The Ultimate Lazy Dev > Game Data",
+                "Edits game data like a spreadsheet: a tab per table, a row per asset or list "
+                    + "element, a cell per field, and a list of what is wrong with the data. "
+                    + "Tables come from [GameDataTable] in your code.",
+                "Open",
+                () => EditorApplication.ExecuteMenuItem(MainWindow.MenuRoot + "Game Data")
+            ),
+            new Feature(
                 "Build stamp",
                 "UltimateLazy.Tools.BuildStamp, in builds and in the Editor",
                 "Tells the running game which Git commit and branch it was built from, whether "

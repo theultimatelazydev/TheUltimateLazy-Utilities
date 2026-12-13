@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0420bf65cd05494d8881c964185a6227, type: 3}
+  m_Name: Levels
+  m_EditorClassIdentifier: UltimateLazy.Tools.Samples.GameData::UltimateLazy.Tools.Samples.GameData.LevelCatalog
+  levels:
+  - title: Meadow
+    difficulty: 1
+    timeLimit: 60
+    boss: {fileID: 0}
+    enemies:
+    - {fileID: 11400000, guid: af6f65843f32b49458edb82b166b7b46, type: 2}
+    - {fileID: 11400000, guid: ade0e86d047d74c3a9a38d0caf3da71f, type: 2}
+  - title: Cavern
+    difficulty: 4
+    timeLimit: 90
+    boss: {fileID: 11400000, guid: 169fe722289714c1c9264d70a3713c99, type: 2}
+    enemies:
+    - {fileID: 11400000, guid: af6f65843f32b49458edb82b166b7b46, type: 2}
+    - {fileID: 11400000, guid: a4f5c0e97b72a444b999a7e85fb76259, type: 2}
+    - {fileID: 11400000, guid: ade0e86d047d74c3a9a38d0caf3da71f, type: 2}
+  - title: Storm Peak
+    difficulty: 8
+    timeLimit: 120
+    boss: {fileID: 11400000, guid: de2d7030a2a4a4db996ca74654b8ff14, type: 2}
+    enemies:
+    - {fileID: 11400000, guid: ade0e86d047d74c3a9a38d0caf3da71f, type: 2}
+    - {fileID: 11400000, guid: de2d7030a2a4a4db996ca74654b8ff14, type: 2}
+  - title: Empty Arena
+    difficulty: 3
+    timeLimit: 45
+    boss: {fileID: 0}
+    enemies: []
