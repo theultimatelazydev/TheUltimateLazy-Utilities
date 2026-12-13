@@ -1,0 +1,3 @@
+# Unity ignores folders whose name ends in "~", and so does a global "*~" gitignore rule
+# (editor backup files). These folders are part of the package, so keep them in git.
+!Skills~/

@@ -2,14 +2,14 @@
 
 > I compiled a bunch of utilities for Unity in this package so I don't have to keep rewriting them.
 
-[![Unity](https://img.shields.io/badge/Unity-2020.1%2B-black?logo=unity)](https://unity.com/)
+[![Unity](https://img.shields.io/badge/Unity-2021.2%2B-black?logo=unity)](https://unity.com/)
 [![UPM](https://img.shields.io/badge/UPM-dev.theultimatelazy.utilities-blue)](https://docs.unity3d.com/Manual/upm-git.html)
-[![Version](https://img.shields.io/badge/version-0.1.1-orange)](package.json)
+[![Version](https://img.shields.io/badge/version-0.2.0-orange)](package.json)
 
 A small, dependency-free Unity package with editor tooling and runtime bits I kept
 copy-pasting between projects: a self-populating tools window, a `link.xml` generator,
-Git helpers for the editor, a customizable Unity window title, and a couple of 2D
-grayscale shaders for both the Built-in and Universal render pipelines.
+Git and Perforce helpers for the editor, a customizable Unity window title, and a couple
+of 2D grayscale shaders for both the Built-in and Universal render pipelines.
 
 ---
 
@@ -33,9 +33,9 @@ https://github.com/theultimatelazydev/TheUltimateLazy-Utilities.git
 }
 ```
 
-Pin to a specific commit or tag by appending `#<tag-or-sha>`.
+Pin to a specific commit or tag by appending `#<tag-or-sha>`, for example `#v.0.2.0`.
 
-**Requirements:** Unity **2020.1** or newer. No third-party dependencies.
+**Requirements:** Unity **2021.2** or newer. No third-party dependencies.
 
 ---
 
@@ -55,10 +55,12 @@ menu-item sprawl.
 | Tool | Where | What it does |
 | --- | --- | --- |
 | **Ultimate Lazy Tools window** | `Tools ▸ The Ultimate Lazy Dev ▸ Ultimate Lazy Tools` | Host window that auto-discovers tool tabs via reflection. Sidebar or toolbar layout, nested tabs, resizable divider. |
-| **Editor Window Title Modifier** | `… ▸ Unity Editor ▸ Editor Window Title Modifier` | Rewrites the Unity main window title from a token template. Persisted in `EditorPrefs`. |
+| **Editor Window Title Modifier** | `… ▸ Unity Editor ▸ Editor Window Title Modifier` | Rewrites the Unity main window title from a token template: scene, project, platform, Git branch and commit, Perforce stream. Persisted in `EditorPrefs`. |
 | **Link XML Editor** | `… ▸ Linker ▸ Link XML Editor` | Generates and maintains `Assets/link.xml` from assembly-name prefixes, with an ignore list. |
 | **Git Log Commits** | `… ▸ Git ▸ Log Commits` | Logs every commit on the current branch since it diverged from its base branch. |
-| **Git info API** | `UltimateLazy.Tools.Editor.GitUtils` | Branch name, commit hash, remote URL, arbitrary Git commands — from editor scripts. |
+| **Git info API** | `UltimateLazy.Tools.Editor.GitUtils`, `GitInfoEditor` | Branch name, commit hash, remote URL, arbitrary Git commands — from editor scripts. |
+| **Perforce info API** | `UltimateLazy.Tools.Editor.PerforceUtils`, `PerforceInfoEditor` | Current stream and arbitrary `p4` commands, with a timeout so a slow server never freezes the editor. |
+| **Claude skill** | `… ▸ Agent Skills ▸ Install Claude Skill` | Copies a skill into the project's `.claude/skills` so coding agents use this package instead of rewriting it. |
 | **Grayscale 2D shaders** | `UltimateLazyDev/2D/...` | Sprite grayscale with an adjustable blend, in Built-in and URP variants, plus ready-made materials. |
 
 ---
@@ -138,17 +140,43 @@ Replaces Unity's main window title with your own template. Default:
 {activeScene} - {applicationTitle} - {platform} - {unityVersion} - {gitBranch}
 ```
 
+Open the tab, type the title you want, and put a token in `{ }` wherever a live value
+should go. The tab lists every token; clicking one adds it to the end of the template, and
+a preview shows the result before you hit **Update Window Title**.
+
 | Token | Value |
 | --- | --- |
 | `{activeScene}` | Name of the currently open scene |
-| `{applicationTitle}` | Project name |
+| `{applicationTitle}` | Project folder name |
+| `{productName}` | Product Name from Player Settings |
 | `{platform}` | Active build target |
 | `{unityVersion}` | Editor version |
 | `{gitBranch}` | Current Git branch, via `GitInfoEditor` |
+| `{gitCommit}` | Short hash of the current Git commit, via `GitInfoEditor` |
+| `{p4Stream}` | Perforce stream of the workspace (for example `//depot/main`), via `PerforceInfoEditor` |
+
+A token with no value is left out together with the separator before it, so a template
+like this one works in Git projects, Perforce projects and projects with neither:
+
+```
+{activeScene} - {applicationTitle} - {gitBranch} - {gitCommit} - {p4Stream}
+```
+
+```
+Main - MyGame - feature/inventory - 387acfc      (Git)
+Main - MyGame - //depot/main                     (Perforce)
+Main - MyGame                                    (no version control)
+```
+
+Anything in `{ }` that is not a token is kept as typed.
+
+The Git and Perforce values are read again whenever the editor regains focus, so the title
+follows a branch switch or a new commit made in a terminal. `{p4Stream}` only starts `p4`
+if the template actually uses it.
 
 Useful when you keep three copies of the same project open and can't tell which is which
 in the taskbar. The template is stored per-machine in `EditorPrefs` under
-`tuld_WindowTitle`.
+`tuld_WindowTitle`, so it applies to every project on that computer.
 
 > Based on [mob-sakai/MainWindowTitleModifierForUnity](https://github.com/mob-sakai/MainWindowTitleModifierForUnity).
 
@@ -177,11 +205,17 @@ created automatically on first use. You can also create one manually via
 
 ## Git utilities
 
-`GitInfoEditor` runs once on editor load and caches the current branch:
+`GitInfoEditor` caches the Git state on editor load and refreshes it every time the editor
+regains focus:
 
 ```csharp
-Debug.Log(GitInfoEditor.GitBranch);      // "feature/inventory"
-Debug.Log(GitInfoEditor.GitBaseBranch);  // best-guess parent branch
+Debug.Log(GitInfoEditor.IsGitRepository); // false outside a Git work tree
+Debug.Log(GitInfoEditor.GitBranch);       // "feature/inventory" ("" outside a repository)
+Debug.Log(GitInfoEditor.GitCommitHash);   // "387acfc"
+Debug.Log(GitInfoEditor.GitBaseBranch);   // best-guess parent branch, worked out on first use
+
+GitInfoEditor.Changed += () => Debug.Log("Branch or commit changed");
+GitInfoEditor.Refresh();                  // read it again right now
 ```
 
 `GitUtils` wraps the `git` CLI for anything else:
@@ -192,12 +226,60 @@ GitUtils.GetCurrentGitBranch();          // rev-parse --abbrev-ref HEAD
 GitUtils.GetGitCommitHash();             // rev-parse HEAD
 GitUtils.GetGitCommitHashSimplified();   // rev-parse --short HEAD
 GitUtils.GetGitRemoteUrl();              // config --get remote.origin.url
-GitUtils.RunGitCommand("status --short");// anything else
+GitUtils.RunGitCommand("status --short");// anything else, returns what Git printed
+
+// True only when Git ran and exited with code 0; logs nothing.
+if (GitUtils.TryRunGitCommand("describe --tags", out var tag))
+    Debug.Log(tag);
 ```
 
 Handy for stamping build numbers, embedding a commit hash in a debug overlay, or gating
 editor tooling on branch name. Requires `git` on the `PATH`; commands run relative to the
 editor's working directory (the project root).
+
+---
+
+## Perforce utilities
+
+`PerforceInfoEditor` caches the stream of the current workspace. Nothing runs until
+`Stream` is read for the first time; from then on it is looked up in the background and
+again when the editor regains focus, so it never blocks:
+
+```csharp
+Debug.Log(PerforceInfoEditor.Stream);     // "//depot/main", or "" until the first lookup ends
+PerforceInfoEditor.Changed += () => Debug.Log(PerforceInfoEditor.Stream);
+```
+
+`PerforceUtils` wraps the `p4` CLI:
+
+```csharp
+PerforceUtils.GetCurrentStream();        // blocking version of the above
+PerforceUtils.RunP4Command("info");      // anything else; null when it fails
+PerforceUtils.TryRunP4Command("changes -m1", out var output, timeoutMs: 3000);
+```
+
+Every call has a timeout (5 seconds by default) because `p4` talks to a server. When the
+project uses Unity's own Perforce integration (`Project Settings ▸ Version Control`), the
+server, user and workspace from those settings are passed to `p4`; otherwise `p4` uses its
+usual configuration (`P4CONFIG` files, environment variables or `p4 set`). On macOS and
+Linux, `/usr/local/bin/p4` and `/opt/homebrew/bin/p4` are tried too, since an editor
+started from the Hub doesn't get your shell's `PATH`.
+
+`CommandLineRunner.Run(fileName, arguments, timeoutMs)` is the runner both wrappers use,
+for any other command line tool.
+
+---
+
+## Claude skill
+
+The package ships a [Claude Code](https://claude.com/claude-code) skill in
+`Skills~/ultimate-lazy-utilities`. It tells a coding agent working in your project what is
+already here: how to add a tab to the tools window, which Git and Perforce helpers exist,
+and how the window title template works.
+
+`Tools ▸ The Ultimate Lazy Dev ▸ Agent Skills ▸ Install Claude Skill` copies it to
+`.claude/skills/ultimate-lazy-utilities` at the top of the Git repository (or next to
+`Assets/` when the project is not in Git). Run it again after updating the package.
 
 ---
 
@@ -239,11 +321,17 @@ Both variants respect sprite vertex colors and alpha blending. The runtime assem
 │       └── UltimateLazy.Tools.2D.asmdef
 ├── Editor/
 │   ├── DynamicWindowEditor/     # IUltimateLazyToolWindowTab, window base, tree view
-│   ├── EditorWindow/            # Editor Window Title Modifier
+│   ├── AgentSkills/             # Claude skill installer
+│   ├── EditorWindow/            # Editor Window Title Modifier, title template parser
 │   ├── Git/                     # GitUtils, GitInfoEditor, GitLogFetcherEditor
 │   ├── Linker/                  # LinkXmlConfig, LinkXmlEditor
+│   ├── Perforce/                # PerforceUtils, PerforceInfoEditor
+│   ├── Utils/                   # CommandLineRunner, EditorFocusWatcher
 │   ├── MainWindow.cs
 │   └── UltimateLazy.Tools.Editor.asmdef
+├── Skills~/
+│   └── ultimate-lazy-utilities/ # Claude skill (SKILL.md)
+├── CHANGELOG.md
 └── package.json
 ```
 
@@ -260,6 +348,8 @@ Both variants respect sprite vertex colors and alpha blending. The runtime assem
 Tools/
 └── The Ultimate Lazy Dev/
     ├── Ultimate Lazy Tools
+    ├── Agent Skills/
+    │   └── Install Claude Skill
     ├── Git/
     │   └── Log Commits
     ├── Linker/

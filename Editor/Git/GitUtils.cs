@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Logger = UnityEngine.Debug;
 
 namespace UltimateLazy.Tools.Editor
@@ -7,7 +6,8 @@ namespace UltimateLazy.Tools.Editor
     {
         public static bool IsGitRepository()
         {
-            return RunGitCommand("rev-parse --is-inside-work-tree") == "true";
+            return TryRunGitCommand("rev-parse --is-inside-work-tree", out var output)
+                && output == "true";
         }
 
         public static string GetCurrentGitBranch()
@@ -30,63 +30,71 @@ namespace UltimateLazy.Tools.Editor
             return RunGitCommand("config --get remote.origin.url");
         }
 
+        /// <summary>
+        /// Runs a Git command and returns what it printed, trimmed. Returns null (and logs an
+        /// error) when Git could not be started. A command that fails returns whatever it
+        /// printed to standard output, usually an empty string; use
+        /// <see cref="TryRunGitCommand"/> to tell success from failure.
+        /// </summary>
         public static string RunGitCommand(string arguments)
         {
-            // Creates a new process to execute the git command
-            Process process = new Process();
-            process.StartInfo.FileName = "git";
-            process.StartInfo.Arguments = arguments;
-            process.StartInfo.RedirectStandardOutput = true;
-            process.StartInfo.UseShellExecute = false;
-            process.StartInfo.CreateNoWindow = true;
-
-            try
+            var result = CommandLineRunner.Run("git", arguments);
+            if (!result.Started)
             {
-                process.Start();
-                string output = process.StandardOutput.ReadToEnd();
-                process.WaitForExit();
-
-                // Remove extra whitespace
-                return output.Trim();
-            }
-            catch (System.Exception ex)
-            {
-                Logger.LogError($"Error executing Git command: {ex.Message}");
+                Logger.LogError($"Error executing Git command: {result.Error}");
                 return null;
             }
+
+            return result.Output;
         }
 
+        /// <summary>
+        /// Runs a Git command without logging anything. Returns true only when Git ran and
+        /// exited with code 0; <paramref name="output"/> is never null.
+        /// </summary>
+        public static bool TryRunGitCommand(string arguments, out string output)
+        {
+            var result = CommandLineRunner.Run("git", arguments);
+            output = result.Output ?? string.Empty;
+            return result.Succeeded;
+        }
+
+        /// <summary>
+        /// Best guess at the branch the given branch was created from: the other local branch
+        /// whose common ancestor with it is the most recent. Returns null when there is no
+        /// other local branch.
+        /// </summary>
         public static string GetTrueBaseBranch(string currentBranch)
         {
-            // Get all local branches
-            var branchesOutput = RunGitCommand("branch --list").Trim();
-            if (string.IsNullOrEmpty(branchesOutput))
+            if (string.IsNullOrEmpty(currentBranch))
+                return null;
+
+            if (
+                !TryRunGitCommand(
+                    "for-each-ref --format=%(refname:short) refs/heads",
+                    out var branchesOutput
+                ) || string.IsNullOrEmpty(branchesOutput)
+            )
             {
                 return null;
             }
 
-            var branches = branchesOutput.Split('\n');
             string closestBranch = null;
             string closestMergeBase = null;
 
-            foreach (var branch in branches)
+            foreach (var branch in branchesOutput.Split('\n'))
             {
-                var branchName = branch.Replace("*", "").Trim(); // Remove the active branch indicator (*)
-                if (branchName == currentBranch)
-                    continue; // Skip the current branch
-
-                // Get the merge base with this branch
-                var mergeBase = RunGitCommand($"merge-base {currentBranch} {branchName}").Trim();
-                if (string.IsNullOrEmpty(mergeBase))
+                var branchName = branch.Trim();
+                if (branchName.Length == 0 || branchName == currentBranch)
                     continue;
 
-                // Check if the merge base is an ancestor of the current branch
-                var isAncestor = RunGitCommand(
-                        $"git merge-base --is-ancestor {mergeBase} {currentBranch}"
-                    )
-                    .Trim();
-                if (isAncestor != "true")
-                    continue;
+                if (
+                    !TryRunGitCommand($"merge-base {currentBranch} {branchName}", out var mergeBase)
+                    || string.IsNullOrEmpty(mergeBase)
+                )
+                {
+                    continue; // No shared history with this branch
+                }
 
                 // Check if this is the closest branch (most recent common ancestor)
                 if (
@@ -105,8 +113,8 @@ namespace UltimateLazy.Tools.Editor
         private static bool IsMergeBaseCloser(string mergeBaseA, string mergeBaseB)
         {
             // Compare two merge bases: the closer one will have a more recent commit date
-            var commitDateA = RunGitCommand($"show -s --format=%ct {mergeBaseA}").Trim();
-            var commitDateB = RunGitCommand($"show -s --format=%ct {mergeBaseB}").Trim();
+            TryRunGitCommand($"show -s --format=%ct {mergeBaseA}", out var commitDateA);
+            TryRunGitCommand($"show -s --format=%ct {mergeBaseB}", out var commitDateB);
 
             if (
                 long.TryParse(commitDateA, out var dateA)

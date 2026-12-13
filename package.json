@@ -1,12 +1,15 @@
 {
   "name": "dev.theultimatelazy.utilities",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "displayName": "The Ultimate Lazy Utilities",
   "description": "I compiled a bunch of utilities for Unity in this package so I don't have to keep rewriting them.",
   "keywords": [
     "config",
     "utilities",
-    "util"
+    "util",
+    "git",
+    "perforce",
+    "editor"
   ],
   "author": {
     "name": "The Ultimate Lazy Dev",
@@ -21,7 +24,7 @@
     "revision": ""
   },
   "documentationUrl": "",
-  "unity": "2020.1",
+  "unity": "2021.2",
   "samples": [
     {
       "displayName": "Dynamic Window Editor",
