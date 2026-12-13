@@ -45,6 +45,9 @@ public class BuildNumberTab : IUltimateLazyToolWindowTab
   (`WindowLayout.Sidebar` or `WindowLayout.Tabs`), and add a `[MenuItem]` that calls
   `GetWindow<YourWindow>()`. Override `DefaultTabName` to pick the tab it opens on, and
   call `ChangeTab("Tab Name")` on the window to jump to a tab from code.
+- To give a tab of the main window its own menu entry, add
+  `[MenuItem(MainWindow.MenuRoot + "My Tab", priority = MainWindow.TabMenuPriority + 5)]`
+  on a static method that calls `MainWindow.Open("My Tab")`. Keep the menu one level deep.
 - When you add a tool to the package itself, also add it to the `Features` array in
   `Editor/About/AboutTab.cs` so the About tab lists it.
 
@@ -91,7 +94,7 @@ the package (only possible when the package is embedded under `Packages/`).
 
 ## link.xml
 
-`Tools > The Ultimate Lazy Dev > Linker > Link XML Editor` writes `Assets/link.xml` from
+`Tools > The Ultimate Lazy Dev > Link XML Editor` writes `Assets/link.xml` from
 the assembly-name prefixes stored in `Assets/LinkXmlConfig.asset`. When IL2CPP stripping
 removes a type that is only reached by reflection, add the assembly prefix there and
 update the file from that tab instead of editing `link.xml` by hand.

@@ -87,13 +87,12 @@ namespace UltimateLazy.Tools.Editor
         public string TabName => "Editor Window Title Modifier";
 
         [MenuItem(
-            "Tools/The Ultimate Lazy Dev/Unity Editor/Editor Window Title Modifier",
-            priority = 2
+            MainWindow.MenuRoot + "Editor Window Title Modifier",
+            priority = MainWindow.TabMenuPriority
         )]
         public static void ShowWindow()
         {
-            var window = EditorWindow.GetWindow<MainWindow>();
-            window.ChangeTab("Editor Window Title Modifier");
+            MainWindow.Open("Editor Window Title Modifier");
         }
 
         static EditorWindowTitleModifier()

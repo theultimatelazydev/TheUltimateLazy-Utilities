@@ -12,7 +12,10 @@ namespace UltimateLazy.Tools.Editor
     {
         public const string SkillName = "ultimate-lazy-utilities";
 
-        [MenuItem("Tools/The Ultimate Lazy Dev/Agent Skills/Install Claude Skill", priority = 20)]
+        [MenuItem(
+            MainWindow.MenuRoot + "Install Claude Skill",
+            priority = MainWindow.ActionMenuPriority + 1
+        )]
         public static void InstallClaudeSkill()
         {
             var package = UnityEditor.PackageManager.PackageInfo.FindForAssembly(

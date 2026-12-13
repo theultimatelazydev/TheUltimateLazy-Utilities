@@ -5,8 +5,11 @@ namespace UltimateLazy.Tools.Editor
 {
     public class GitLogFetcherEditor
     {
-        [MenuItem("Tools/The Ultimate Lazy Dev/Git/Log Commits", priority = 2)]
-        private static void LogGitCommitsSinceBranch()
+        [MenuItem(
+            MainWindow.MenuRoot + "Log Git Commits",
+            priority = MainWindow.ActionMenuPriority
+        )]
+        public static void LogGitCommitsSinceBranch()
         {
             if (!GitUtils.IsGitRepository())
             {

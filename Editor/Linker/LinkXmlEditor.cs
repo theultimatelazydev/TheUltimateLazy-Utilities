@@ -17,11 +17,13 @@ namespace UltimateLazy.Tools.Editor
         public string WindowName => "The Ultimate Lazy Tools";
         public string TabName => "Link XML Editor";
 
-        [MenuItem("Tools/The Ultimate Lazy Dev/Linker/Link XML Editor", priority = 2)]
+        [MenuItem(
+            MainWindow.MenuRoot + "Link XML Editor",
+            priority = MainWindow.TabMenuPriority + 1
+        )]
         private static void ShowWindow()
         {
-            var window = EditorWindow.GetWindow<MainWindow>();
-            window.ChangeTab("Link XML Editor");
+            MainWindow.Open("Link XML Editor");
         }
 
         public void OnGUI()

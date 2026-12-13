@@ -12,7 +12,7 @@ namespace UltimateLazy.Tools.Editor.Examples
         private string[] tabNames;
         private int selectedTabIndex = 0;
 
-        [MenuItem("Tools/The Ultimate Lazy Dev/Examples/Dynamic Window Editor/All Tabs Example")]
+        [MenuItem("Tools/The Ultimate Lazy Dev/Examples/All Tabs Example")]
         public static void ShowWindow()
         {
             var window = GetWindow<UltimateLazyToolsMainWindow>(

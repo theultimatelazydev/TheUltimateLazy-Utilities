@@ -13,6 +13,9 @@ namespace UltimateLazy.Tools.Editor
         public const string Name = "About";
 
         private const float kActionButtonWidth = 130f;
+        private const string DefaultAuthorName = "The Ultimate Lazy Dev";
+        private const string TitleModifierCreditUrl =
+            "https://github.com/mob-sakai/MainWindowTitleModifierForUnity";
 
         private sealed class Feature
         {
@@ -49,29 +52,28 @@ namespace UltimateLazy.Tools.Editor
             ),
             new Feature(
                 "Editor Window Title Modifier",
-                "Tools > The Ultimate Lazy Dev > Unity Editor > Editor Window Title Modifier",
+                "Tools > The Ultimate Lazy Dev > Editor Window Title Modifier",
                 "Sets the Unity window title from a template: scene, project, platform, Git "
                     + "branch and commit, Perforce stream. One title for the computer, or one "
                     + "per project.",
                 "Open",
-                () => OpenTab("Editor Window Title Modifier")
+                () => MainWindow.Open("Editor Window Title Modifier")
             ),
             new Feature(
                 "Link XML Editor",
-                "Tools > The Ultimate Lazy Dev > Linker > Link XML Editor",
+                "Tools > The Ultimate Lazy Dev > Link XML Editor",
                 "Keeps Assets/link.xml in sync with a list of assembly-name prefixes, so "
                     + "IL2CPP code stripping doesn't remove types you only reach by reflection.",
                 "Open",
-                () => OpenTab("Link XML Editor")
+                () => MainWindow.Open("Link XML Editor")
             ),
             new Feature(
-                "Git Log Commits",
-                "Tools > The Ultimate Lazy Dev > Git > Log Commits",
+                "Log Git Commits",
+                "Tools > The Ultimate Lazy Dev > Log Git Commits",
                 "Prints to the Console every commit on the current branch since it left its "
                     + "base branch.",
                 "Log Commits",
-                () =>
-                    EditorApplication.ExecuteMenuItem("Tools/The Ultimate Lazy Dev/Git/Log Commits")
+                GitLogFetcherEditor.LogGitCommitsSinceBranch
             ),
             new Feature(
                 "Git and Perforce helpers for editor scripts",
@@ -91,7 +93,7 @@ namespace UltimateLazy.Tools.Editor
             ),
             new Feature(
                 "Claude skill",
-                "Tools > The Ultimate Lazy Dev > Agent Skills > Install Claude Skill",
+                "Tools > The Ultimate Lazy Dev > Install Claude Skill",
                 "Copies a skill into the project's .claude/skills folder so coding agents use "
                     + "what this package offers instead of writing it again.",
                 "Install",
@@ -132,10 +134,10 @@ namespace UltimateLazy.Tools.Editor
         public string WindowName => "The Ultimate Lazy Tools";
         public string TabName => Name;
 
-        [MenuItem("Tools/The Ultimate Lazy Dev/About", priority = 100)]
+        [MenuItem(MainWindow.MenuRoot + "About", priority = MainWindow.AboutMenuPriority)]
         private static void ShowWindow()
         {
-            OpenTab(Name);
+            MainWindow.Open(Name);
         }
 
         public void OnGUI()
@@ -151,7 +153,10 @@ namespace UltimateLazy.Tools.Editor
             );
             if (package != null)
             {
-                EditorGUILayout.LabelField($"Version {package.version}", EditorStyles.miniLabel);
+                EditorGUILayout.LabelField(
+                    $"Version {package.version}, made by {GetAuthorName()}",
+                    EditorStyles.miniLabel
+                );
                 EditorGUILayout.LabelField(package.description, EditorStyles.wordWrappedLabel);
             }
 
@@ -194,11 +199,53 @@ namespace UltimateLazy.Tools.Editor
 
                 EditorGUILayout.EndVertical();
             }
+
+            EditorGUILayout.Space();
+            EditorGUILayout.LabelField("Credits", EditorStyles.boldLabel);
+            DrawCredit($"Made by {GetAuthorName()}.", "GitHub Profile", GetAuthorUrl());
+            DrawCredit(
+                "The window title tooling is adapted from MainWindowTitleModifierForUnity by "
+                    + "mob-sakai.",
+                "View Project",
+                TitleModifierCreditUrl
+            );
+            DrawCredit("Released under the MIT License.", "License", null, "LICENSE.md");
         }
 
-        private static void OpenTab(string tabName)
+        /// <summary>One credit line with an optional button to a web page or a package file.</summary>
+        private static void DrawCredit(
+            string text,
+            string buttonLabel,
+            string url,
+            string pathInPackage = null
+        )
         {
-            EditorWindow.GetWindow<MainWindow>("The Ultimate Lazy Tools").ChangeTab(tabName);
+            EditorGUILayout.BeginHorizontal();
+            EditorGUILayout.LabelField(text, EditorStyles.wordWrappedLabel);
+
+            bool hasTarget = !string.IsNullOrEmpty(url) || !string.IsNullOrEmpty(pathInPackage);
+            if (hasTarget && GUILayout.Button(buttonLabel, GUILayout.Width(kActionButtonWidth)))
+            {
+                if (!string.IsNullOrEmpty(url))
+                    Application.OpenURL(url);
+                else
+                    ShowAsset(pathInPackage);
+            }
+
+            EditorGUILayout.EndHorizontal();
+        }
+
+        private static string GetAuthorName()
+        {
+            string name = Package != null && Package.author != null ? Package.author.name : null;
+            return string.IsNullOrEmpty(name) ? DefaultAuthorName : name;
+        }
+
+        /// <summary>The author's page from package.json, or null.</summary>
+        private static string GetAuthorUrl()
+        {
+            string url = Package != null && Package.author != null ? Package.author.url : null;
+            return !string.IsNullOrEmpty(url) && url.StartsWith("https://") ? url : null;
         }
 
         /// <summary>Selects and highlights a file or folder of the package in the Project window.</summary>

@@ -58,12 +58,12 @@ menu-item sprawl.
 | --- | --- | --- |
 | **Ultimate Lazy Tools window** | `Tools ▸ The Ultimate Lazy Dev ▸ Ultimate Lazy Tools` | Host window that auto-discovers tool tabs via reflection. Sidebar or toolbar layout, nested tabs, resizable divider. |
 | **About** | `… ▸ About` | First tab of the tools window: installed version, links to the readme, changelog and license, and a list of everything included with a button to open each tool. |
-| **Editor Window Title Modifier** | `… ▸ Unity Editor ▸ Editor Window Title Modifier` | Rewrites the Unity main window title from a token template: scene, project, platform, Git branch and commit, Perforce stream. Persisted in `EditorPrefs`. |
-| **Link XML Editor** | `… ▸ Linker ▸ Link XML Editor` | Generates and maintains `Assets/link.xml` from assembly-name prefixes, with an ignore list. |
-| **Git Log Commits** | `… ▸ Git ▸ Log Commits` | Logs every commit on the current branch since it diverged from its base branch. |
+| **Editor Window Title Modifier** | `… ▸ Editor Window Title Modifier` | Rewrites the Unity main window title from a token template: scene, project, platform, Git branch and commit, Perforce stream. Persisted in `EditorPrefs`. |
+| **Link XML Editor** | `… ▸ Link XML Editor` | Generates and maintains `Assets/link.xml` from assembly-name prefixes, with an ignore list. |
+| **Log Git Commits** | `… ▸ Log Git Commits` | Logs every commit on the current branch since it diverged from its base branch. |
 | **Git info API** | `UltimateLazy.Tools.Editor.GitUtils`, `GitInfoEditor` | Branch name, commit hash, remote URL, arbitrary Git commands — from editor scripts. |
 | **Perforce info API** | `UltimateLazy.Tools.Editor.PerforceUtils`, `PerforceInfoEditor` | Current stream and arbitrary `p4` commands, with a timeout so a slow server never freezes the editor. |
-| **Claude skill** | `… ▸ Agent Skills ▸ Install Claude Skill` | Copies a skill into the project's `.claude/skills` so coding agents use this package instead of rewriting it. |
+| **Claude skill** | `… ▸ Install Claude Skill` | Copies a skill into the project's `.claude/skills` so coding agents use this package instead of rewriting it. |
 | **Grayscale 2D shaders** | `UltimateLazyDev/2D/...` | Sprite grayscale with an adjustable blend, in Built-in and URP variants, plus ready-made materials. |
 | **Grayscale UI shader** | `UltimateLazyDev/UI/Grayscale` | The same grayscale for uGUI `Image`/`RawImage`, with mask and `RectMask2D` support, in any pipeline. |
 
@@ -302,7 +302,7 @@ The package ships a [Claude Code](https://claude.com/claude-code) skill in
 already here: how to add a tab to the tools window, which Git and Perforce helpers exist,
 and how the window title template works.
 
-`Tools ▸ The Ultimate Lazy Dev ▸ Agent Skills ▸ Install Claude Skill` copies it to
+`Tools ▸ The Ultimate Lazy Dev ▸ Install Claude Skill` copies it to
 `.claude/skills/ultimate-lazy-utilities` at the top of the Git repository (or next to
 `Assets/` when the project is not in Git). Run it again after updating the package.
 
@@ -395,17 +395,22 @@ image.material = isLocked ? grayscaleMaterial : null;
 ```
 Tools/
 └── The Ultimate Lazy Dev/
-    ├── Ultimate Lazy Tools
-    ├── About
-    ├── Agent Skills/
-    │   └── Install Claude Skill
-    ├── Git/
-    │   └── Log Commits
-    ├── Linker/
-    │   └── Link XML Editor
-    └── Unity Editor/
-        └── Editor Window Title Modifier
+    ├── Ultimate Lazy Tools            opens the window
+    ├── ─────────
+    ├── Editor Window Title Modifier   opens the window on that tab
+    ├── Link XML Editor                opens the window on that tab
+    ├── ─────────
+    ├── Log Git Commits                runs right away
+    ├── Install Claude Skill           runs right away
+    ├── ─────────
+    ├── About                          opens the window on the About tab
+    └── Examples/                      only after importing the sample
 ```
+
+Everything sits one level deep. To add your own entry in the same style, use
+`MainWindow.MenuRoot` for the path, one of `MainWindow.TabMenuPriority` or
+`MainWindow.ActionMenuPriority` for the group, and `MainWindow.Open("Tab Name")` to open
+the window on a tab.
 
 ---
 

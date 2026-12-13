@@ -9,7 +9,8 @@ All notable changes to this package are documented in this file. The format foll
 
 - An **About** tab in the tools window: installed version, links to the readme, changelog,
   license and repository, and a list of everything the package includes with a button to
-  open each tool. Also at `Tools ▸ The Ultimate Lazy Dev ▸ About`.
+  open each tool, plus credits. Also at `Tools ▸ The Ultimate Lazy Dev ▸ About`.
+- `MainWindow.Open(tabName)`: opens the tools window on a tab. Every menu item uses it.
 - `UltimateLazyToolsWindowBase.DefaultTabName`: the tab a window shows when nothing is
   selected. The main tools window opens on About.
 - Editor Window Title Modifier: `{gitCommit}` (short commit hash), `{p4Stream}` (Perforce
@@ -26,12 +27,16 @@ All notable changes to this package are documented in this file. The format foll
 - `GitInfoEditor.GitCommitHash`, `IsGitRepository`, `Refresh()` and the `Changed` event.
 - `GitUtils.TryRunGitCommand`, which reports whether the command succeeded.
 - `CommandLineRunner`, the process runner behind the Git and Perforce helpers.
-- A Claude skill in `Skills~/` and `Tools ▸ The Ultimate Lazy Dev ▸ Agent Skills ▸ Install
-  Claude Skill` to copy it into a project.
+- A Claude skill in `Skills~/` and `Tools ▸ The Ultimate Lazy Dev ▸ Install Claude Skill`
+  to copy it into a project.
 - MIT license.
 
 ### Changed
 
+- The `Tools ▸ The Ultimate Lazy Dev` menu is one level deep now, grouped by separators:
+  the window, the tabs, the one-shot actions, About. The `Unity Editor`, `Linker`, `Git`
+  and `Agent Skills` submenus are gone, and `Git ▸ Log Commits` is now `Log Git Commits`.
+  The sample's entries moved from `Examples ▸ Dynamic Window Editor` to `Examples`.
 - The tools window remembers the open tab across script reloads.
 - `package.json` now has the repository, documentation, changelog and license links, which
   the Package Manager shows.
@@ -49,12 +54,13 @@ All notable changes to this package are documented in this file. The format foll
 
 - `ChangeTab` did nothing in the sidebar layout, so the menu items that open a specific tab
   (Editor Window Title Modifier, Link XML Editor) opened the window without switching to it.
+  Those two also opened it with the wrong window title.
 - The Dynamic Window Editor sample declared in `package.json` was never shipped. It is now
   in `Samples~/` with its own editor-only assembly, so it imports from the Package Manager
   and does not break player builds.
 - No more deprecation warnings for the tools window's tree view on Unity 6.2 and newer.
 - `GitUtils.GetTrueBaseBranch` always returned null because of a malformed Git command, so
-  `Git ▸ Log Commits` could never find the base branch.
+  `Log Git Commits` could never find the base branch.
 - Git error messages no longer leak into the editor log.
 
 ## [0.2.0]
