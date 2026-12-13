@@ -11,6 +11,8 @@ namespace UltimateLazy.Tools.Editor
 
         protected override float MinWidth => 600f;
 
+        protected override string DefaultTabName => AboutTab.Name;
+
         [MenuItem("Tools/The Ultimate Lazy Dev/Ultimate Lazy Tools", priority = 2)]
         public static void ShowWindow()
         {

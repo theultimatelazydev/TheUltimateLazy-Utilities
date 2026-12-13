@@ -28,6 +28,9 @@ namespace UltimateLazy.Tools.Editor
         private UltimateLazyDynamicTreeView _treeView;
 
         private IUltimateLazyToolWindowTab _selectedTab;
+
+        // Serialized so the open tab survives a script reload.
+        [SerializeField]
         private string _selectedToolName;
 
         private List<string> _tabNames;
@@ -41,6 +44,9 @@ namespace UltimateLazy.Tools.Editor
         protected virtual WindowLayout Layout => WindowLayout.Tabs;
         protected virtual float MinWidth => 400f;
         protected virtual float MinHeight => 300f;
+
+        /// <summary>Tab shown when the window opens with nothing selected; null for none.</summary>
+        protected virtual string DefaultTabName => null;
 
         private float _sidebarWidth = 200f;
         private bool _isResizing;
@@ -58,6 +64,12 @@ namespace UltimateLazy.Tools.Editor
                         $"Tab '{_initialTabName}' not found. Defaulting to the first tab."
                     );
                     _selectedTabIndex = 0;
+                }
+                else
+                {
+                    // The sidebar layout shows the tab by name and highlights it in the tree.
+                    _selectedToolName = tabName;
+                    _treeView?.SelectTab(tabName);
                 }
 
                 Repaint();
@@ -125,6 +137,16 @@ namespace UltimateLazy.Tools.Editor
         {
             RefreshTabs();
             minSize = new Vector2(MinWidth, MinHeight);
+
+            if (
+                string.IsNullOrEmpty(_selectedToolName)
+                && !string.IsNullOrEmpty(DefaultTabName)
+                && _tabNames.Contains(DefaultTabName)
+            )
+            {
+                _selectedToolName = DefaultTabName;
+                _selectedTabIndex = _tabNames.IndexOf(DefaultTabName);
+            }
         }
 
         private void OnGUI()
@@ -198,6 +220,9 @@ namespace UltimateLazy.Tools.Editor
                 _childTabsByParent
             );
             _treeView.OnTabSelected += OnTabSelected;
+
+            if (!string.IsNullOrEmpty(_selectedToolName))
+                _treeView.SelectTab(_selectedToolName);
         }
 
         private void DrawSidebarTreeView()

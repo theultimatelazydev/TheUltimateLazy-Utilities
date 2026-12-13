@@ -7,6 +7,11 @@ All notable changes to this package are documented in this file. The format foll
 
 ### Added
 
+- An **About** tab in the tools window: installed version, links to the readme, changelog,
+  license and repository, and a list of everything the package includes with a button to
+  open each tool. Also at `Tools ▸ The Ultimate Lazy Dev ▸ About`.
+- `UltimateLazyToolsWindowBase.DefaultTabName`: the tab a window shows when nothing is
+  selected. The main tools window opens on About.
 - Editor Window Title Modifier: `{gitCommit}` (short commit hash), `{p4Stream}` (Perforce
   stream) and `{productName}` tokens.
 - Editor Window Title Modifier: instructions, a clickable list of every token and a live
@@ -27,6 +32,9 @@ All notable changes to this package are documented in this file. The format foll
 
 ### Changed
 
+- The tools window remembers the open tab across script reloads.
+- `package.json` now has the repository, documentation, changelog and license links, which
+  the Package Manager shows.
 - Git info is read again whenever the editor regains focus, so the window title follows a
   branch switch or a new commit without a script reload.
 - The window title is applied when Unity rebuilds it instead of on every editor update.
@@ -39,6 +47,8 @@ All notable changes to this package are documented in this file. The format foll
 
 ### Fixed
 
+- `ChangeTab` did nothing in the sidebar layout, so the menu items that open a specific tab
+  (Editor Window Title Modifier, Link XML Editor) opened the window without switching to it.
 - The Dynamic Window Editor sample declared in `package.json` was never shipped. It is now
   in `Samples~/` with its own editor-only assembly, so it imports from the Package Manager
   and does not break player builds.

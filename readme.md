@@ -43,8 +43,9 @@ Pin to a specific commit or tag by appending `#<tag-or-sha>`, for example `#v.0.
 ## Quick start
 
 1. Install the package.
-2. Open `Tools ▸ The Ultimate Lazy Dev ▸ Ultimate Lazy Tools`.
-3. Pick a tool from the sidebar.
+2. Open `Tools ▸ The Ultimate Lazy Dev ▸ Ultimate Lazy Tools`. It opens on the **About** tab,
+   which lists everything the package includes.
+3. Pick a tool from the sidebar, or hit its button in the About tab.
 
 Every tool in the package registers itself into that single window — no extra setup, no
 menu-item sprawl.
@@ -56,6 +57,7 @@ menu-item sprawl.
 | Tool | Where | What it does |
 | --- | --- | --- |
 | **Ultimate Lazy Tools window** | `Tools ▸ The Ultimate Lazy Dev ▸ Ultimate Lazy Tools` | Host window that auto-discovers tool tabs via reflection. Sidebar or toolbar layout, nested tabs, resizable divider. |
+| **About** | `… ▸ About` | First tab of the tools window: installed version, links to the readme, changelog and license, and a list of everything included with a button to open each tool. |
 | **Editor Window Title Modifier** | `… ▸ Unity Editor ▸ Editor Window Title Modifier` | Rewrites the Unity main window title from a token template: scene, project, platform, Git branch and commit, Perforce stream. Persisted in `EditorPrefs`. |
 | **Link XML Editor** | `… ▸ Linker ▸ Link XML Editor` | Generates and maintains `Assets/link.xml` from assembly-name prefixes, with an ignore list. |
 | **Git Log Commits** | `… ▸ Git ▸ Log Commits` | Logs every commit on the current branch since it diverged from its base branch. |
@@ -126,6 +128,7 @@ public class MyToolsWindow : UltimateLazyToolsWindowBase
     protected override WindowLayout Layout => WindowLayout.Sidebar; // or .Tabs
     protected override float MinWidth => 600f;
     protected override float MinHeight => 400f;
+    protected override string DefaultTabName => "Build Number"; // shown when nothing is selected
 
     [MenuItem("Tools/My Tools")]
     public static void ShowWindow() => GetWindow<MyToolsWindow>("My Tools");
@@ -137,6 +140,7 @@ public class MyToolsWindow : UltimateLazyToolsWindowBase
 | `WindowName` | *(abstract)* | Tabs whose `WindowName` matches are collected here. |
 | `Layout` | `WindowLayout.Tabs` | `Tabs` = horizontal toolbar, `Sidebar` = tree view. |
 | `MinWidth` / `MinHeight` | `400` / `300` | Applied to `minSize` on enable. |
+| `DefaultTabName` | `null` | Tab shown when the window opens with nothing selected. |
 
 Call `RefreshTabs()` to rescan after a domain reload, or `ChangeTab("Tab Name")` to jump
 to a tab programmatically.
@@ -361,6 +365,7 @@ image.material = isLocked ? grayscaleMaterial : null;
 │       └── UltimateLazy.Tools.2D.asmdef
 ├── Editor/
 │   ├── DynamicWindowEditor/     # IUltimateLazyToolWindowTab, window base, tree view
+│   ├── About/                   # About tab
 │   ├── AgentSkills/             # Claude skill installer
 │   ├── EditorWindow/            # Editor Window Title Modifier, title template parser
 │   ├── Git/                     # GitUtils, GitInfoEditor, GitLogFetcherEditor
@@ -391,6 +396,7 @@ image.material = isLocked ? grayscaleMaterial : null;
 Tools/
 └── The Ultimate Lazy Dev/
     ├── Ultimate Lazy Tools
+    ├── About
     ├── Agent Skills/
     │   └── Install Claude Skill
     ├── Git/

@@ -89,6 +89,22 @@ namespace UltimateLazy.Tools.Editor
             }
         }
 
+        /// <summary>Selects the item of the given tab and scrolls it into view.</summary>
+        public void SelectTab(string tabName)
+        {
+            foreach (var element in _elementsById)
+            {
+                if (element.Value != tabName)
+                    continue;
+
+                SetSelection(
+                    new List<int> { element.Key },
+                    TreeViewSelectionOptions.RevealAndFrame
+                );
+                return;
+            }
+        }
+
         private int GetNextId()
         {
             return ++_currentId;

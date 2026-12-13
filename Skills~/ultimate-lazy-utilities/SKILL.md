@@ -43,7 +43,10 @@ public class BuildNumberTab : IUltimateLazyToolWindowTab
 - For a project-specific window with its own set of tabs, subclass
   `UltimateLazyToolsWindowBase`, override `WindowName` (tabs match on it) and `Layout`
   (`WindowLayout.Sidebar` or `WindowLayout.Tabs`), and add a `[MenuItem]` that calls
-  `GetWindow<YourWindow>()`.
+  `GetWindow<YourWindow>()`. Override `DefaultTabName` to pick the tab it opens on, and
+  call `ChangeTab("Tab Name")` on the window to jump to a tab from code.
+- When you add a tool to the package itself, also add it to the `Features` array in
+  `Editor/About/AboutTab.cs` so the About tab lists it.
 
 ## Version control info
 

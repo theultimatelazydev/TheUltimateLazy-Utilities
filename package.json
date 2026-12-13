@@ -20,11 +20,13 @@
   "category": "Modules",
   "relatedPackages": {},
   "repository": {
-    "url": "",
+    "url": "https://github.com/theultimatelazydev/TheUltimateLazy-Utilities.git",
     "type": "git",
     "revision": ""
   },
-  "documentationUrl": "",
+  "documentationUrl": "https://github.com/theultimatelazydev/TheUltimateLazy-Utilities#readme",
+  "changelogUrl": "https://github.com/theultimatelazydev/TheUltimateLazy-Utilities/blob/main/CHANGELOG.md",
+  "licensesUrl": "https://github.com/theultimatelazydev/TheUltimateLazy-Utilities/blob/main/LICENSE.md",
   "unity": "2021.2",
   "samples": [
     {
