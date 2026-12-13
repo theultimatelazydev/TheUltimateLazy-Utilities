@@ -4,13 +4,15 @@
 
 [![Unity](https://img.shields.io/badge/Unity-2021.2%2B-black?logo=unity)](https://unity.com/)
 [![UPM](https://img.shields.io/badge/UPM-dev.theultimatelazy.utilities-blue)](https://docs.unity3d.com/Manual/upm-git.html)
-[![Version](https://img.shields.io/badge/version-0.3.0-orange)](package.json)
+[![Version](https://img.shields.io/badge/version-0.4.0-orange)](package.json)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE.md)
 
 A small, dependency-free Unity package with editor tooling and runtime bits I kept
 copy-pasting between projects: a self-populating tools window, a `link.xml` generator,
-Git and Perforce helpers for the editor, a customizable Unity window title, and a couple
-of 2D grayscale shaders for both the Built-in and Universal render pipelines.
+Git and Perforce helpers for the editor, a customizable Unity window title, a build stamp
+that tells a build which commit it came from, helpers for build scripts, a safe area
+component for UI, and a couple of 2D grayscale shaders for both the Built-in and Universal
+render pipelines.
 
 ---
 
@@ -63,6 +65,9 @@ menu-item sprawl.
 | **Log Git Commits** | `… ▸ Log Git Commits` | Logs every commit on the current branch since it diverged from its base branch. |
 | **Git info API** | `UltimateLazy.Tools.Editor.GitUtils`, `GitInfoEditor` | Branch name, commit hash, remote URL, arbitrary Git commands — from editor scripts. |
 | **Perforce info API** | `UltimateLazy.Tools.Editor.PerforceUtils`, `PerforceInfoEditor` | Current stream and arbitrary `p4` commands, with a timeout so a slow server never freezes the editor. |
+| **Build stamp** | `UltimateLazy.Tools.BuildStamp` | Tells the running game which Git commit and branch it was built from, whether there were uncommitted changes, and when it was built. |
+| **Build script helpers** | `UltimateLazy.Tools.Editor.BuildUtils` | Command line arguments, exit codes, zipping the build and writing its SHA-256 checksum. |
+| **Safe Area** | `Add Component ▸ The Ultimate Lazy Dev ▸ Safe Area` | Keeps a UI rect clear of notches, rounded corners and the home indicator. |
 | **Claude skill** | `… ▸ Install Claude Skill` | Copies a skill into the project's `.claude/skills` so coding agents use this package instead of rewriting it. |
 | **Grayscale 2D shaders** | `UltimateLazyDev/2D/...` | Sprite grayscale with an adjustable blend, in Built-in and URP variants, plus ready-made materials. |
 | **Grayscale UI shader** | `UltimateLazyDev/UI/Grayscale` | The same grayscale for uGUI `Image`/`RawImage`, with mask and `RectMask2D` support, in any pipeline. |
@@ -295,6 +300,102 @@ for any other command line tool.
 
 ---
 
+## Build stamp
+
+`BuildStamp` tells the running game where it came from, so a bug report, a debug overlay
+or a log line can say exactly which version was being played.
+
+```csharp
+using UltimateLazy.Tools;
+
+versionLabel.text = $"{Application.version} ({BuildStamp.Label})"; // 1.2.0 (1a2b3c4d)
+```
+
+| Member | Value |
+| --- | --- |
+| `BuildStamp.Commit` | Short hash of the Git commit, 8 characters. Empty when unknown. |
+| `BuildStamp.Branch` | Branch the commit was on. |
+| `BuildStamp.HasUncommittedChanges` | True when tracked files had changes that were not committed. |
+| `BuildStamp.Label` | The commit ready to show: `1a2b3c4d`, or `1a2b3c4d+changes`. |
+| `BuildStamp.BuildTimeUtc` | When the build was made. Null in the Editor. |
+| `BuildStamp.IsKnown` | False outside a Git repository. |
+
+There is nothing to set up. Right before every build the package writes the stamp to
+`Assets/Resources/UltimateLazyBuildStamp.txt`, and right after the build it removes the
+file again (and the `Resources` folder, when it had to create it), so the project is left
+as it was. In the Editor the values are read from Git the first time you ask for one, and
+again after a branch switch or a new commit.
+
+To leave the build stamp out of a project, see [Turning a module off](#turning-a-module-off).
+
+---
+
+## Build script helpers
+
+`BuildUtils` has the parts every build script ends up writing again. A build that a script
+or a CI job starts from the command line looks like this:
+
+```csharp
+using UltimateLazy.Tools.Editor;
+using UnityEditor;
+
+public static class MyBuild
+{
+    // Unity -batchmode -projectPath . -executeMethod MyBuild.FromCommandLine -output Builds/Game.exe
+    public static void FromCommandLine()
+    {
+        BuildUtils.RunAndExit(() =>
+        {
+            var output = BuildUtils.GetCommandLineArgument("output", "Builds/Game.exe");
+            var report = BuildPipeline.BuildPlayer(
+                BuildUtils.GetEnabledScenes(),
+                output,
+                EditorUserBuildSettings.activeBuildTarget,
+                BuildOptions.None
+            );
+
+            if (!BuildUtils.Succeeded(report))
+            {
+                return false;
+            }
+
+            BuildUtils.ZipFolder("Builds", "Game.zip");
+            BuildUtils.WriteChecksum("Game.zip"); // writes Game.zip.sha256
+            return true;
+        });
+    }
+}
+```
+
+| Method | What it does |
+| --- | --- |
+| `GetCommandLineArgument(name, default)` | Value of `-name value` or `-name=value`. |
+| `HasCommandLineArgument(name)` | True when `-name` is on the command line. |
+| `GetEnabledScenes()` | The scenes enabled in the build settings. |
+| `Succeeded(report)` | True when a `BuildReport` finished without errors. |
+| `RunAndExit(build)` | Runs the build and closes the Editor with exit code 0 on success, 1 on failure or exception. |
+| `ZipFolder(folder, zipPath, shouldInclude)` | Zips a folder's contents; the optional filter leaves entries out. |
+| `GetSha256(file)` / `WriteChecksum(file)` | The file's SHA-256, and a `.sha256` file next to it that `shasum -c` can check. |
+
+---
+
+## Safe Area
+
+`SafeArea` keeps a UI rect inside the part of the screen that notches, rounded corners and
+the home indicator leave free.
+
+1. Add an empty child to a full-screen canvas and add **The Ultimate Lazy Dev ▸ Safe Area**
+   to it.
+2. Parent your controls to that child.
+3. Leave full-screen backgrounds outside of it, so they still reach the edges of the
+   screen.
+
+Each edge can be turned off in the Inspector, for example to let a bottom bar run down to
+the edge of the screen. The component also runs in the Editor, so the Device Simulator
+shows the result. The anchors it sets are not saved with the scene.
+
+---
+
 ## Claude skill
 
 The package ships a [Claude Code](https://claude.com/claude-code) skill in
@@ -363,10 +464,14 @@ image.material = isLocked ? grayscaleMaterial : null;
 │       ├── Shaders/{BuiltIn,URP}/Grayscale2D.shader
 │       ├── Shaders/UI/GrayscaleUI.shader
 │       └── UltimateLazy.Tools.2D.asmdef
+├── BuildStamp/
+│   ├── Runtime/                 # BuildStamp
+│   └── Editor/                  # Fills the stamp in the Editor and on every build
 ├── Editor/
 │   ├── DynamicWindowEditor/     # IUltimateLazyToolWindowTab, window base, tree view
 │   ├── About/                   # About tab
 │   ├── AgentSkills/             # Claude skill installer
+│   ├── Build/                   # BuildUtils
 │   ├── EditorWindow/            # Editor Window Title Modifier, title template parser
 │   ├── Git/                     # GitUtils, GitInfoEditor, GitLogFetcherEditor
 │   ├── Linker/                  # LinkXmlConfig, LinkXmlEditor
@@ -374,6 +479,8 @@ image.material = isLocked ? grayscaleMaterial : null;
 │   ├── Utils/                   # CommandLineRunner, EditorFocusWatcher
 │   ├── MainWindow.cs
 │   └── UltimateLazy.Tools.Editor.asmdef
+├── UI/
+│   └── Runtime/                 # SafeArea
 ├── Samples~/
 │   └── DynamicWindowEditor/     # Example tabs and windows
 ├── Skills~/
@@ -387,6 +494,20 @@ image.material = isLocked ? grayscaleMaterial : null;
 | --- | --- | --- |
 | `UltimateLazy.Tools.Editor` | Editor only | `UltimateLazy.Tools.Editor` |
 | `UltimateLazy.Tools.2D` | All | `UltimateLazy.Tools.2D` |
+| `UltimateLazy.Tools.BuildStamp` | All | `UltimateLazy.Tools` |
+| `UltimateLazy.Tools.BuildStamp.Editor` | Editor only | `UltimateLazy.Tools.Editor` |
+| `UltimateLazy.Tools.UI` | All | `UltimateLazy.Tools.UI` |
+
+### Turning a module off
+
+Each runtime feature lives in its own assembly, so a project only carries what it wants.
+To leave one out, add its symbol to **Project Settings ▸ Player ▸ Scripting Define
+Symbols**. The assembly is then not compiled at all, in the Editor or in builds.
+
+| Symbol | Leaves out |
+| --- | --- |
+| `ULTIMATE_LAZY_NO_BUILD_STAMP` | `BuildStamp` and the build step that fills it. |
+| `ULTIMATE_LAZY_NO_UI` | `SafeArea`. |
 
 ---
 
@@ -419,6 +540,7 @@ the window on a tab.
 - [x] Ship the `Samples~/DynamicWindowEditor` sample declared in `package.json`
 - [ ] Grayscale variant for Sprite Renderer material property blocks (no material instancing)
 - [ ] More runtime utilities (extension methods, singletons, object pooling)
+- [ ] A spreadsheet-style window for editing game data assets
 - [x] Tagged releases so consumers can pin versions
 
 ## Contributing

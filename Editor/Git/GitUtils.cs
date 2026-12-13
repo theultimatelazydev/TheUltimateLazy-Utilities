@@ -31,6 +31,16 @@ namespace UltimateLazy.Tools.Editor
         }
 
         /// <summary>
+        /// True when tracked files have changes that are not committed yet, staged or not.
+        /// Untracked files don't count. False outside a Git repository.
+        /// </summary>
+        public static bool HasUncommittedChanges()
+        {
+            return TryRunGitCommand("status --porcelain --untracked-files=no", out var output)
+                && output.Length > 0;
+        }
+
+        /// <summary>
         /// Runs a Git command and returns what it printed, trimmed. Returns null (and logs an
         /// error) when Git could not be started. A command that fails returns whatever it
         /// printed to standard output, usually an empty string; use

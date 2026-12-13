@@ -1,0 +1,16 @@
+{
+    "name": "UltimateLazy.Tools.UI",
+    "rootNamespace": "UltimateLazy.Tools.UI",
+    "references": [],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "!ULTIMATE_LAZY_NO_UI"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

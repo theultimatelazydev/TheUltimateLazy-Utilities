@@ -84,6 +84,25 @@ namespace UltimateLazy.Tools.Editor
                     + "command line tool."
             ),
             new Feature(
+                "Build stamp",
+                "UltimateLazy.Tools.BuildStamp, in builds and in the Editor",
+                "Tells the running game which Git commit and branch it was built from, whether "
+                    + "there were uncommitted changes and when it was built. Filled in on every "
+                    + "build, with nothing left behind in the project."
+            ),
+            new Feature(
+                "Build script helpers",
+                "UltimateLazy.Tools.Editor.BuildUtils",
+                "For builds started from the command line: read arguments, close the Editor "
+                    + "with the right exit code, zip the result and write its SHA-256 checksum."
+            ),
+            new Feature(
+                "Safe Area component",
+                "Add Component > The Ultimate Lazy Dev > Safe Area",
+                "Keeps a UI rect clear of notches, rounded corners and the home indicator, on "
+                    + "the edges you choose. It also follows the Device Simulator in the Editor."
+            ),
+            new Feature(
                 "Grayscale shaders",
                 "Shaders under UltimateLazyDev/2D and UltimateLazyDev/UI",
                 "Grayscale with an adjustable blend for sprites (Built-in and URP) and for "

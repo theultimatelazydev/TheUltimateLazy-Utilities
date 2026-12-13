@@ -3,6 +3,24 @@
 All notable changes to this package are documented in this file. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the package uses [Semantic Versioning](https://semver.org/).
 
+## [0.4.0] - 2026-12-13
+
+### Added
+
+- `BuildStamp`: tells the running game which Git commit and branch it was built from,
+  whether there were uncommitted changes, and when it was built. The stamp is written
+  into every build automatically and nothing is left behind in the project. In the
+  Editor the values come straight from Git.
+- `BuildUtils`: helpers for build scripts. Command line arguments, the enabled scenes,
+  closing the Editor with the right exit code, zipping a folder and writing a SHA-256
+  checksum file.
+- `SafeArea`: a component that keeps a UI rect clear of notches, rounded corners and the
+  home indicator, with a toggle per edge. Works with the Device Simulator.
+- `GitUtils.HasUncommittedChanges()`.
+- Runtime features now come in their own assemblies (`UltimateLazy.Tools.BuildStamp`,
+  `UltimateLazy.Tools.UI`), and each can be left out of a project with a scripting define
+  symbol: `ULTIMATE_LAZY_NO_BUILD_STAMP`, `ULTIMATE_LAZY_NO_UI`.
+
 ## [0.3.0] - 2026-12-13
 
 ### Added

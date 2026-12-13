@@ -1,0 +1,21 @@
+{
+    "name": "UltimateLazy.Tools.BuildStamp.Editor",
+    "rootNamespace": "UltimateLazy.Tools.Editor",
+    "references": [
+        "UltimateLazy.Tools.BuildStamp",
+        "UltimateLazy.Tools.Editor"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "!ULTIMATE_LAZY_NO_BUILD_STAMP"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

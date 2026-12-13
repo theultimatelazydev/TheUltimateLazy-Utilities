@@ -1,14 +1,15 @@
 ---
 name: ultimate-lazy-utilities
-description: Use in a Unity project that has the dev.theultimatelazy.utilities package when writing editor tooling. Covers adding a tab or a window to the Ultimate Lazy Tools window, reading Git or Perforce info from editor scripts (branch, commit hash, stream), running git or p4 commands, changing the Editor window title template, and keeping link.xml in sync. Check here before writing a new EditorWindow, a Process wrapper around git, or a build step that stamps a commit.
+description: Use in a Unity project that has the dev.theultimatelazy.utilities package when writing editor tooling. Covers adding a tab or a window to the Ultimate Lazy Tools window, reading Git or Perforce info from editor scripts (branch, commit hash, stream), running git or p4 commands, changing the Editor window title template, keeping link.xml in sync, showing which commit a build came from, writing command line build scripts, and fitting UI to the safe area. Check here before writing a new EditorWindow, a Process wrapper around git, or a build step that stamps a commit.
 ---
 
 # The Ultimate Lazy Utilities
 
-Editor-only helpers from the `dev.theultimatelazy.utilities` package. Everything is in the
-`UltimateLazy.Tools.Editor` namespace and assembly, so the calling code must live in an
+Helpers from the `dev.theultimatelazy.utilities` package. The editor tools are in the
+`UltimateLazy.Tools.Editor` namespace and assembly, so code that calls them must live in an
 `Editor` folder or an editor-only assembly definition that references
-`UltimateLazy.Tools.Editor`.
+`UltimateLazy.Tools.Editor`. The runtime parts (`BuildStamp`, `SafeArea`) have their own
+assemblies and are covered at the end.
 
 Confirm the package is installed before relying on it: look for
 `dev.theultimatelazy.utilities` in `Packages/manifest.json` (or a folder with that name
@@ -65,15 +66,13 @@ Do not start `git` or `p4` with `System.Diagnostics.Process` yourself.
 | Perforce stream, cached, never blocks | `PerforceInfoEditor.Stream` and `PerforceInfoEditor.Changed` |
 | Any p4 command | `PerforceUtils.RunP4Command(args)` (null on failure, 5 second timeout) |
 | Any other command line tool | `CommandLineRunner.Run(fileName, args, timeoutMs)` |
+| Tracked files changed since the last commit | `GitUtils.HasUncommittedChanges()` |
 
 The cached values refresh when the Editor regains focus. In a build step read fresh
-values with `GitUtils` instead of the cache, for example a short hash plus a dirty mark:
+values with `GitUtils` instead of the cache.
 
-```csharp
-GitUtils.TryRunGitCommand("rev-parse --short=8 HEAD", out var commit);
-GitUtils.TryRunGitCommand("status --porcelain --untracked-files=no", out var changes);
-string version = string.IsNullOrEmpty(changes) ? commit : commit + "-dirty";
-```
+Do not write a build step that stores the commit for the game to read: `BuildStamp`
+already does that (see below).
 
 Commands run from the Unity project folder. `PerforceInfoEditor` and the `PerforceUtils`
 methods marked "main thread only" read Unity settings; `TryRunP4Command`,
@@ -98,3 +97,62 @@ the package (only possible when the package is embedded under `Packages/`).
 the assembly-name prefixes stored in `Assets/LinkXmlConfig.asset`. When IL2CPP stripping
 removes a type that is only reached by reflection, add the assembly prefix there and
 update the file from that tab instead of editing `link.xml` by hand.
+
+## Which commit a build came from
+
+`UltimateLazy.Tools.BuildStamp` (runtime, assembly `UltimateLazy.Tools.BuildStamp`) works
+in builds and in the Editor with no setup. Use it for version labels, bug reports and
+logs instead of generating a version file yourself.
+
+| Need | Use |
+| --- | --- |
+| Commit to show to a person | `BuildStamp.Label` (`1a2b3c4d`, or `1a2b3c4d+changes`) |
+| The parts | `BuildStamp.Commit`, `BuildStamp.Branch`, `BuildStamp.HasUncommittedChanges` |
+| When the build was made | `BuildStamp.BuildTimeUtc` (null in the Editor) |
+| Whether any of it is known | `BuildStamp.IsKnown` (false outside a Git repository) |
+
+Code in an assembly definition must reference `UltimateLazy.Tools.BuildStamp`. The stamp
+file is written before each build and deleted after it; never commit or edit
+`Assets/Resources/UltimateLazyBuildStamp.txt`.
+
+## Build scripts
+
+For a build started with `-executeMethod`, use `UltimateLazy.Tools.Editor.BuildUtils`
+instead of parsing `Environment.GetCommandLineArgs()` or calling `EditorApplication.Exit`
+by hand.
+
+```csharp
+public static void FromCommandLine()
+{
+    BuildUtils.RunAndExit(() =>
+    {
+        var output = BuildUtils.GetCommandLineArgument("output", "Builds/Game.exe");
+        var report = BuildPipeline.BuildPlayer(
+            BuildUtils.GetEnabledScenes(), output,
+            EditorUserBuildSettings.activeBuildTarget, BuildOptions.None);
+        if (!BuildUtils.Succeeded(report)) return false;
+        BuildUtils.ZipFolder("Builds", "Game.zip");
+        BuildUtils.WriteChecksum("Game.zip");
+        return true;
+    });
+}
+```
+
+`RunAndExit` exits with 0 when the function returns true and 1 when it returns false or
+throws. `ZipFolder` takes an optional filter that receives each entry path with forward
+slashes. `HasCommandLineArgument(name)` is for flags without a value.
+
+## Safe area for UI
+
+For notches and the home indicator, add `UltimateLazy.Tools.UI.SafeArea` (Add Component,
+The Ultimate Lazy Dev, Safe Area) to a child that fills a full-screen canvas, and parent
+the controls to it. Keep full-screen backgrounds outside. Do not write another safe area
+script. Each edge has a toggle (`_left`, `_right`, `_top`, `_bottom`). The component
+drives the anchors, so do not set them from other code.
+
+## Modules can be turned off
+
+A project can leave a runtime module out with a scripting define symbol:
+`ULTIMATE_LAZY_NO_BUILD_STAMP` or `ULTIMATE_LAZY_NO_UI`. If `BuildStamp` or `SafeArea`
+does not resolve, check the Player settings for these symbols before assuming the package
+is missing.

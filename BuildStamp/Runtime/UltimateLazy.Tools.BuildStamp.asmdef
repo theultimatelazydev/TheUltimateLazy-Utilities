@@ -1,0 +1,16 @@
+{
+    "name": "UltimateLazy.Tools.BuildStamp",
+    "rootNamespace": "UltimateLazy.Tools",
+    "references": [],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "!ULTIMATE_LAZY_NO_BUILD_STAMP"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
