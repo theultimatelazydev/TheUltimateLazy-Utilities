@@ -8,6 +8,9 @@
   stream) and `{productName}` tokens.
 - Editor Window Title Modifier: instructions, a clickable list of every token and a live
   preview in the tab.
+- Editor Window Title Modifier: a project can have its own title template, saved in the
+  project's `UserSettings` folder, instead of the one shared by every project on the
+  computer.
 - A token with no value is now left out of the title together with the separator before
   it, so one template works in Git projects, Perforce projects and projects with neither.
 - `PerforceUtils` and `PerforceInfoEditor`: current stream and arbitrary `p4` commands,
@@ -17,6 +20,7 @@
 - `CommandLineRunner`, the process runner behind the Git and Perforce helpers.
 - A Claude skill in `Skills~/` and `Tools ▸ The Ultimate Lazy Dev ▸ Agent Skills ▸ Install
   Claude Skill` to copy it into a project.
+- MIT license.
 
 ### Changed
 
@@ -32,6 +36,10 @@
 
 ### Fixed
 
+- The Dynamic Window Editor sample declared in `package.json` was never shipped. It is now
+  in `Samples~/` with its own editor-only assembly, so it imports from the Package Manager
+  and does not break player builds.
+- No more deprecation warnings for the tools window's tree view on Unity 6.2 and newer.
 - `GitUtils.GetTrueBaseBranch` always returned null because of a malformed Git command, so
   `Git ▸ Log Commits` could never find the base branch.
 - Git error messages no longer leak into the editor log.

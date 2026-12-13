@@ -5,6 +5,7 @@
 [![Unity](https://img.shields.io/badge/Unity-2021.2%2B-black?logo=unity)](https://unity.com/)
 [![UPM](https://img.shields.io/badge/UPM-dev.theultimatelazy.utilities-blue)](https://docs.unity3d.com/Manual/upm-git.html)
 [![Version](https://img.shields.io/badge/version-0.2.0-orange)](package.json)
+[![License](https://img.shields.io/badge/license-MIT-green)](LICENSE.md)
 
 A small, dependency-free Unity package with editor tooling and runtime bits I kept
 copy-pasting between projects: a self-populating tools window, a `link.xml` generator,
@@ -62,6 +63,15 @@ menu-item sprawl.
 | **Perforce info API** | `UltimateLazy.Tools.Editor.PerforceUtils`, `PerforceInfoEditor` | Current stream and arbitrary `p4` commands, with a timeout so a slow server never freezes the editor. |
 | **Claude skill** | `… ▸ Agent Skills ▸ Install Claude Skill` | Copies a skill into the project's `.claude/skills` so coding agents use this package instead of rewriting it. |
 | **Grayscale 2D shaders** | `UltimateLazyDev/2D/...` | Sprite grayscale with an adjustable blend, in Built-in and URP variants, plus ready-made materials. |
+
+---
+
+## Samples
+
+`Window ▸ Package Manager ▸ The Ultimate Lazy Utilities ▸ Samples ▸ Dynamic Window Editor`
+imports three small example tabs and three windows that host them (sidebar layout, toolbar
+layout, and a hand-rolled window) under `Assets/Samples`. They show up in
+`Tools ▸ The Ultimate Lazy Dev ▸ Examples`.
 
 ---
 
@@ -175,8 +185,18 @@ follows a branch switch or a new commit made in a terminal. `{p4Stream}` only st
 if the template actually uses it.
 
 Useful when you keep three copies of the same project open and can't tell which is which
-in the taskbar. The template is stored per-machine in `EditorPrefs` under
-`tuld_WindowTitle`, so it applies to every project on that computer.
+in the taskbar.
+
+### One title for every project, or one per project
+
+By default the template is stored per-machine in `EditorPrefs` under `tuld_WindowTitle`,
+so it applies to every project on that computer.
+
+Check **Use a different title for this project only** to give the open project its own
+template. That one is stored with `EditorUserSettings` in the project's `UserSettings`
+folder, which Unity's standard ignore files keep out of version control, so it stays
+personal and does not show up as a change for your team. Uncheck the box and update the
+title to go back to the computer-wide template.
 
 > Based on [mob-sakai/MainWindowTitleModifierForUnity](https://github.com/mob-sakai/MainWindowTitleModifierForUnity).
 
@@ -329,9 +349,12 @@ Both variants respect sprite vertex colors and alpha blending. The runtime assem
 │   ├── Utils/                   # CommandLineRunner, EditorFocusWatcher
 │   ├── MainWindow.cs
 │   └── UltimateLazy.Tools.Editor.asmdef
+├── Samples~/
+│   └── DynamicWindowEditor/     # Example tabs and windows
 ├── Skills~/
 │   └── ultimate-lazy-utilities/ # Claude skill (SKILL.md)
 ├── CHANGELOG.md
+├── LICENSE.md
 └── package.json
 ```
 
@@ -362,10 +385,10 @@ Tools/
 
 ## Roadmap
 
-- [ ] Ship the `Samples~/DynamicWindowEditor` sample declared in `package.json`
+- [x] Ship the `Samples~/DynamicWindowEditor` sample declared in `package.json`
 - [ ] Grayscale variant for Sprite Renderer material property blocks (no material instancing)
 - [ ] More runtime utilities (extension methods, singletons, object pooling)
-- [ ] Tagged releases so consumers can pin versions
+- [x] Tagged releases so consumers can pin versions
 
 ## Contributing
 
@@ -375,8 +398,7 @@ match the existing formatting (CSharpier defaults), and prefix new shaders with
 
 ## License
 
-<!-- TODO: add a LICENSE file at the repo root and update this section. -->
-No license file is present yet — until one is added, all rights are reserved.
+[MIT](LICENSE.md).
 
 ## Credits
 

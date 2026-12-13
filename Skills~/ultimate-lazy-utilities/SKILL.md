@@ -75,8 +75,10 @@ methods marked "main thread only" read Unity settings; `TryRunP4Command`,
 
 ## Editor window title
 
-The title template is one string for the whole computer, stored in `EditorPrefs` under
-`tuld_WindowTitle` and edited in the **Editor Window Title Modifier** tab. Tokens:
+The title template is edited in the **Editor Window Title Modifier** tab. There is one for
+the whole computer (`EditorPrefs`, key `tuld_WindowTitle`) and, optionally, one for the
+open project that wins over it (`EditorUserSettings` config value `tuld_WindowTitle`, in
+the project's `UserSettings` folder). Tokens:
 `{activeScene}`, `{applicationTitle}`, `{productName}`, `{platform}`, `{unityVersion}`,
 `{gitBranch}`, `{gitCommit}`, `{p4Stream}`. A token with no value is dropped together with
 the separator before it.
