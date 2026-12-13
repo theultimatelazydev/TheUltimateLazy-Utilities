@@ -14,7 +14,11 @@ namespace UltimateLazy.Tools.Editor
         public const string DefaultTitle =
             "{activeScene} - {applicationTitle} - {platform} - {unityVersion} - {gitBranch}";
 
+        // EditorPrefs: one template for every project on this computer.
         private const string kEditorPrefsKey = "tuld_WindowTitle";
+
+        // EditorUserSettings (the project's UserSettings folder): this project's own template.
+        private const string kProjectSettingKey = "tuld_WindowTitle";
         private const float kTokenButtonWidth = 150f;
 
         private sealed class Token
@@ -64,10 +68,20 @@ namespace UltimateLazy.Tools.Editor
         private static string _platform = string.Empty;
         private static string _unityVersion = string.Empty;
 
-        private static string _title = string.Empty;
+        private static string _computerTitle = string.Empty;
 
-        // The text being edited in the window; it becomes the title when applied.
+        // Empty when this project has no template of its own.
+        private static string _projectTitle = string.Empty;
+
+        // The text being edited in the window, and which of the two templates it is for. It
+        // becomes the title when applied.
         private string _draft;
+        private bool _draftIsForProject;
+
+        private static bool HasProjectTitle => !string.IsNullOrEmpty(_projectTitle);
+
+        /// <summary>The template in use: this project's own if it has one.</summary>
+        private static string ActiveTitle => HasProjectTitle ? _projectTitle : _computerTitle;
 
         public string WindowName => "The Ultimate Lazy Tools";
         public string TabName => "Editor Window Title Modifier";
@@ -84,7 +98,8 @@ namespace UltimateLazy.Tools.Editor
 
         static EditorWindowTitleModifier()
         {
-            _title = EditorPrefs.GetString(kEditorPrefsKey, DefaultTitle);
+            _computerTitle = EditorPrefs.GetString(kEditorPrefsKey, DefaultTitle);
+            _projectTitle = EditorUserSettings.GetConfigValue(kProjectSettingKey) ?? string.Empty;
 
             // Unity raises this every time it rebuilds the title (scene change, play mode,
             // platform switch), so staying subscribed keeps the custom title in place.
@@ -97,7 +112,8 @@ namespace UltimateLazy.Tools.Editor
 
         public EditorWindowTitleModifier()
         {
-            _draft = _title;
+            _draft = ActiveTitle;
+            _draftIsForProject = HasProjectTitle;
         }
 
         public void OnGUI()
@@ -107,10 +123,27 @@ namespace UltimateLazy.Tools.Editor
                 "Type the title you want and put a token in { } wherever a live value should "
                     + "go. Click a token below to add it to the end of the template.\n\n"
                     + "A token with no value (for example {p4Stream} in a Git project) is left "
-                    + "out together with the separator before it, so one template works for "
-                    + "every project. The template is saved for this computer, not per project.",
+                    + "out together with the separator before it.\n\n"
+                    + "The title is saved for this computer and used by every project. Check the "
+                    + "box below to give this project its own title instead; that one is saved "
+                    + "in the project's UserSettings folder, which is normally not committed.",
                 MessageType.Info
             );
+
+            EditorGUI.BeginChangeCheck();
+            bool isForProject = EditorGUILayout.ToggleLeft(
+                "Use a different title for this project only",
+                _draftIsForProject
+            );
+            if (EditorGUI.EndChangeCheck())
+            {
+                GUI.FocusControl(null);
+                _draftIsForProject = isForProject;
+
+                // Start from what this project shows now; unchecking goes back to the title
+                // for every project.
+                _draft = isForProject ? ActiveTitle : _computerTitle;
+            }
 
             _draft = EditorGUILayout.TextField("Template", _draft);
             EditorGUILayout.LabelField(
@@ -120,7 +153,9 @@ namespace UltimateLazy.Tools.Editor
             );
 
             EditorGUILayout.BeginHorizontal();
-            using (new EditorGUI.DisabledScope(_draft == _title))
+            string saved = _draftIsForProject ? _projectTitle : _computerTitle;
+            bool hasChanges = _draft != saved || _draftIsForProject != HasProjectTitle;
+            using (new EditorGUI.DisabledScope(!hasChanges))
             {
                 if (GUILayout.Button("Update Window Title"))
                     Apply(_draft);
@@ -151,9 +186,27 @@ namespace UltimateLazy.Tools.Editor
         private void Apply(string title)
         {
             GUI.FocusControl(null);
+            SaveTitle(title, _draftIsForProject);
+
             _draft = title;
-            _title = title;
-            EditorPrefs.SetString(kEditorPrefsKey, _title);
+            _draftIsForProject = HasProjectTitle;
+        }
+
+        private static void SaveTitle(string title, bool forProject)
+        {
+            if (forProject)
+            {
+                _projectTitle = title ?? string.Empty;
+            }
+            else
+            {
+                // The project gives up its own title and follows the computer's.
+                _projectTitle = string.Empty;
+                _computerTitle = title ?? string.Empty;
+                EditorPrefs.SetString(kEditorPrefsKey, _computerTitle);
+            }
+
+            EditorUserSettings.SetConfigValue(kProjectSettingKey, _projectTitle);
             UpdateWindowTitle();
         }
 
@@ -172,7 +225,7 @@ namespace UltimateLazy.Tools.Editor
             _platform = applicationTitleDescriptor.targetName ?? string.Empty;
             _unityVersion = applicationTitleDescriptor.unityVersion ?? string.Empty;
 
-            string title = ParseTitle(_title);
+            string title = ParseTitle(ActiveTitle);
 
             // An empty result (blank template, or nothing but empty tokens) keeps Unity's title.
             if (!string.IsNullOrEmpty(title))
