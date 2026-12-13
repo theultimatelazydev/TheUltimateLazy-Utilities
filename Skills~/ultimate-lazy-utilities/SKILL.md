@@ -165,12 +165,16 @@ attributes are in `UltimateLazy.Tools.GameData` (runtime assembly
 | Tab order, grouping, row name | `Order = 1`, `GroupBy = nameof(kind)`, `NameField = nameof(Entry.title)` on `GameDataTable` |
 | Column heading, width, position | `[GameDataColumn(Title = "On", Width = 40, Order = 1)]` on the field |
 | Keep a field out of the window | `[GameDataHide]` |
+| Several values under one heading | Put them in a `[Serializable]` struct and use it as a field; its fields become columns under the struct field's name |
+| Say what a value is for | Unity's `[Tooltip]`, shown on the column heading and when a cell is clicked |
 | Error while a reference or text is empty | `[GameDataRequired]` |
 | Number limits | Unity's `[Min]` and `[Range]`, which the window reports as errors |
 | Any other rule | Implement `IGameDataValidated.Validate(GameDataIssues issues)` and call `issues.Error(message, nameof(field))` or `issues.Warning(...)` |
 
-Columns come from the serialized fields; lists and nested objects are edited in a panel
-below the table. `IGameDataValidated` works on the asset, on a list element, and on the
+Columns come from the serialized fields; lists are edited in a panel below the table. A
+field of a nested struct is named by its path in validation: `issues.Error(message,
+"resistances.fire")`. Sorting, grouping, the color scale and the search are done by the
+user in the window and need no code. `IGameDataValidated` works on the asset, on a list element, and on the
 asset that holds a list table (for rules about the whole table). From editor code,
 `GameDataValidation.ValidateAll()` returns every problem and `GameDataValidation.HasErrors()`
 tells whether to stop a build; `GameDataWindow.Open("Enemies")` opens the window on a tab.

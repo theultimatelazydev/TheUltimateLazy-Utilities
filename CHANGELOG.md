@@ -3,6 +3,32 @@
 All notable changes to this package are documented in this file. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the package uses [Semantic Versioning](https://semver.org/).
 
+## [0.6.0] - 2026-12-13
+
+### Added
+
+- Game Data: a `[Serializable]` struct or class inside a row is split into columns that
+  share a heading, instead of being edited below the table. Its limits and
+  `[GameDataRequired]` are checked like any other field.
+- Game Data: click a column's heading to sort the rows by it. **Clear Sorting** in the
+  header's right-click menu goes back to the table's order.
+- Game Data: a **Group** menu to group the rows by any column, or by none.
+- Game Data: **Color Scale** tints each number by where it sits among its column's values.
+- Game Data: clicking a cell shows that value below the table, with the field's
+  `[Tooltip]`, its limits, a slider when it has a `[Range]`, and `-` / `+` buttons with a
+  step size. `[Tooltip]` is also shown on the column's heading.
+- Game Data: the search also finds columns by heading or tooltip, and then shows only
+  those columns.
+
+### Changed
+
+- Game Data: the search box, **Add Row** and the new view options are on a second toolbar
+  row, so the tabs keep the first one.
+- Game Data: clicking a cell selects its row, and clicking a problem also marks the cell
+  it is about.
+- Game Data: messages about a field of a nested struct name it with its heading
+  ("Resistances › Fire is 2, outside 0 to 1").
+
 ## [0.5.0] - 2026-12-13
 
 ### Added

@@ -24,8 +24,19 @@ namespace UltimateLazy.Tools.Editor
     /// <summary>A field of a row that fits in one cell.</summary>
     internal sealed class GameDataColumn
     {
+        /// <summary>
+        /// Path of the field from the row: "health", or "resistances.fire" for a field of a
+        /// nested struct.
+        /// </summary>
         public string Field;
         public string Title;
+
+        /// <summary>Heading shared by the fields of one nested struct; null for the others.</summary>
+        public string Group;
+
+        /// <summary>Text of the field's [Tooltip], or null.</summary>
+        public string Tooltip;
+        public Type FieldType;
         public float Width;
         public int Order;
         public bool IsRequired;
@@ -34,6 +45,45 @@ namespace UltimateLazy.Tools.Editor
         public bool HasRange;
         public float RangeMin;
         public float RangeMax;
+
+        /// <summary>"Fire", or "Resistances › Fire" for a field of a nested struct.</summary>
+        public string FullTitle => Group != null ? $"{Group} › {Title}" : Title;
+
+        public bool IsInteger =>
+            FieldType == typeof(int)
+            || FieldType == typeof(long)
+            || FieldType == typeof(short)
+            || FieldType == typeof(byte)
+            || FieldType == typeof(uint)
+            || FieldType == typeof(ulong)
+            || FieldType == typeof(ushort)
+            || FieldType == typeof(sbyte);
+
+        public bool IsNumber =>
+            IsInteger || FieldType == typeof(float) || FieldType == typeof(double);
+
+        /// <summary>True when rows can be put together by this column's value.</summary>
+        public bool CanGroupBy =>
+            IsInteger
+            || FieldType == typeof(bool)
+            || FieldType == typeof(string)
+            || FieldType.IsEnum
+            || typeof(UnityEngine.Object).IsAssignableFrom(FieldType);
+
+        /// <summary>True when the text is in the column's heading, path or tooltip.</summary>
+        public bool Matches(string search)
+        {
+            return Contains(Title, search)
+                || Contains(Group, search)
+                || Contains(Field, search)
+                || Contains(Tooltip, search);
+        }
+
+        private static bool Contains(string text, string search)
+        {
+            return !string.IsNullOrEmpty(text)
+                && text.IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0;
+        }
     }
 
     /// <summary>What a tab of the Game Data window shows, read from the attributes in the code.</summary>
@@ -57,8 +107,14 @@ namespace UltimateLazy.Tools.Editor
         /// <summary>Fields shown as columns.</summary>
         public readonly List<GameDataColumn> Columns = new List<GameDataColumn>();
 
-        /// <summary>Fields too big for a cell (lists, nested objects), edited below the table.</summary>
+        /// <summary>
+        /// Paths of the fields too big for a cell (lists, objects that can't be split into
+        /// columns), edited below the table.
+        /// </summary>
         public readonly List<string> DetailFields = new List<string>();
+
+        // How deep nested structs are split into columns before they go below the table.
+        private const int MaxNestingDepth = 3;
 
         private static readonly string[] DefaultNameFields =
         {
@@ -188,8 +244,20 @@ namespace UltimateLazy.Tools.Editor
         private void ReadFields()
         {
             var index = 0;
+            ReadFields(RowType, null, null, 0, 0, ref index);
+            Columns.Sort((a, b) => a.Order.CompareTo(b.Order));
+        }
 
-            foreach (var field in GetSerializedFields(RowType))
+        private void ReadFields(
+            Type type,
+            string pathPrefix,
+            string group,
+            int groupOrder,
+            int depth,
+            ref int index
+        )
+        {
+            foreach (var field in GetSerializedFields(type))
             {
                 index++;
 
@@ -202,26 +270,55 @@ namespace UltimateLazy.Tools.Editor
                     continue;
                 }
 
+                var path = pathPrefix == null ? field.Name : $"{pathPrefix}.{field.Name}";
+                var settings = field.GetCustomAttribute<GameDataColumnAttribute>(true);
+                var title = !string.IsNullOrEmpty(settings?.Title)
+                    ? settings.Title
+                    : ObjectNames.NicifyVariableName(field.Name);
+
                 if (!TryGetDefaultWidth(field.FieldType, out var width))
                 {
-                    DetailFields.Add(field.Name);
+                    // A struct of the project's own: its fields become columns under one heading.
+                    if (depth < MaxNestingDepth && CanSplitIntoColumns(field))
+                    {
+                        var before = Columns.Count;
+                        ReadFields(
+                            field.FieldType,
+                            path,
+                            group != null ? $"{group} › {title}" : title,
+                            depth == 0 ? settings?.Order ?? 0 : groupOrder,
+                            depth + 1,
+                            ref index
+                        );
+
+                        if (Columns.Count > before)
+                        {
+                            continue;
+                        }
+
+                        // Nothing in it fits in a cell, so it is edited whole below the table.
+                        DetailFields.RemoveAll(detail => detail.StartsWith(path + "."));
+                    }
+
+                    DetailFields.Add(path);
                     continue;
                 }
 
-                var settings = field.GetCustomAttribute<GameDataColumnAttribute>(true);
                 var min = field.GetCustomAttribute<MinAttribute>(true);
                 var range = field.GetCustomAttribute<RangeAttribute>(true);
+                var order = depth == 0 ? settings?.Order ?? 0 : groupOrder;
 
                 Columns.Add(
                     new GameDataColumn
                     {
-                        Field = field.Name,
-                        Title = !string.IsNullOrEmpty(settings?.Title)
-                            ? settings.Title
-                            : ObjectNames.NicifyVariableName(field.Name),
+                        Field = path,
+                        Title = title,
+                        Group = group,
+                        Tooltip = field.GetCustomAttribute<TooltipAttribute>(true)?.tooltip,
+                        FieldType = field.FieldType,
                         Width = settings != null && settings.Width > 0f ? settings.Width : width,
                         // Fields keep their declaration order unless an explicit order says otherwise.
-                        Order = (settings?.Order ?? 0) * 10000 + index,
+                        Order = order * 10000 + index,
                         IsRequired = field.IsDefined(typeof(GameDataRequiredAttribute), true),
                         HasMin = min != null,
                         Min = min?.min ?? 0f,
@@ -231,8 +328,39 @@ namespace UltimateLazy.Tools.Editor
                     }
                 );
             }
+        }
 
-            Columns.Sort((a, b) => a.Order.CompareTo(b.Order));
+        /// <summary>
+        /// True for a field that holds a plain serializable class or struct written in the
+        /// project, which Unity saves inline, field by field.
+        /// </summary>
+        private static bool CanSplitIntoColumns(FieldInfo field)
+        {
+            var type = field.FieldType;
+
+            return type.IsDefined(typeof(SerializableAttribute), false)
+                && !type.IsPrimitive
+                && !type.IsEnum
+                && !type.IsArray
+                && !type.IsGenericType
+                && !type.IsAbstract
+                && !typeof(UnityEngine.Object).IsAssignableFrom(type)
+                && !field.IsDefined(typeof(SerializeReference), true)
+                && !IsEngineNamespace(type.Namespace);
+        }
+
+        private static bool IsEngineNamespace(string name)
+        {
+            return name != null
+                && (
+                    name == "System"
+                    || name.StartsWith("System.")
+                    || name == "UnityEngine"
+                    || name.StartsWith("UnityEngine.")
+                    || name == "UnityEditor"
+                    || name.StartsWith("UnityEditor.")
+                    || name.StartsWith("Unity.")
+                );
         }
 
         private void PickNameField()

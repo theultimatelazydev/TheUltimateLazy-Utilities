@@ -26,8 +26,29 @@ namespace UltimateLazy.Tools.Editor
         private static readonly Color WarningTint = new Color(0.95f, 0.7f, 0.1f, 0.25f);
         private static readonly Color ErrorFrame = new Color(0.95f, 0.3f, 0.25f, 1f);
         private static readonly Color WarningFrame = new Color(0.95f, 0.75f, 0.15f, 1f);
+        private static readonly Color ActiveFrame = new Color(0.35f, 0.65f, 1f, 1f);
+        private static readonly Color ScaleColor = new Color(0.2f, 0.6f, 1f, 1f);
+        private const float MaxScaleAlpha = 0.42f;
 
         private readonly GameDataTable _table;
+        private readonly Dictionary<GameDataColumn, Vector2> _spans =
+            new Dictionary<GameDataColumn, Vector2>();
+        private bool _isScaleDirty = true;
+        private bool _showColorScale = true;
+
+        /// <summary>The column of the cell that was clicked last, in the selected row; null when none.</summary>
+        public GameDataColumn ActiveColumn { get; private set; }
+
+        /// <summary>Tints each number by where it sits among its column's values.</summary>
+        public bool ShowColorScale
+        {
+            get => _showColorScale;
+            set
+            {
+                _showColorScale = value;
+                _isScaleDirty = true;
+            }
+        }
 
         /// <summary>Raised after a cell was edited.</summary>
         public event Action DataChanged;
@@ -51,15 +72,14 @@ namespace UltimateLazy.Tools.Editor
             MultiColumnHeaderState headerState,
             GameDataTable table
         )
-            : base(state, new MultiColumnHeader(headerState))
+            : base(state, new GameDataHeader(headerState, table.Schema))
         {
             _table = table;
             rowHeight = RowHeight;
             showAlternatingRowBackgrounds = true;
             showBorder = true;
             columnIndexForTreeFoldouts = 0;
-            multiColumnHeader.canSort = false;
-            multiColumnHeader.height = MultiColumnHeader.DefaultGUI.defaultHeight;
+            multiColumnHeader.sortingChanged += _ => Reload();
             Reload();
 
             // Headings start open; after that, folding one stays folded across refreshes.
@@ -79,7 +99,7 @@ namespace UltimateLazy.Tools.Editor
                     headerContent = new GUIContent("Name"),
                     width = NameColumnWidth,
                     minWidth = 120f,
-                    canSort = false,
+                    canSort = true,
                     allowToggleVisibility = false,
                     autoResize = true,
                 },
@@ -88,16 +108,17 @@ namespace UltimateLazy.Tools.Editor
             columns.AddRange(
                 schema.Columns.Select(column => new MultiColumnHeaderState.Column
                 {
-                    headerContent = new GUIContent(column.Title),
+                    headerContent = new GUIContent(column.Title, column.Tooltip),
                     width = column.Width,
                     minWidth = 36f,
-                    canSort = false,
+                    canSort = true,
                     allowToggleVisibility = true,
                     autoResize = false,
                 })
             );
 
-            return new MultiColumnHeaderState(columns.ToArray());
+            // Rows start in table order; a click on a heading sorts them.
+            return new MultiColumnHeaderState(columns.ToArray()) { sortedColumnIndex = -1 };
         }
 
         /// <summary>The rows that are selected, in table order. Group headings are not rows.</summary>
@@ -107,11 +128,103 @@ namespace UltimateLazy.Tools.Editor
             return _table.Rows.Where(row => selected.Contains(row.Id)).ToList();
         }
 
-        /// <summary>Selects a row and scrolls to it.</summary>
-        public void SelectRow(GameDataRow row)
+        /// <summary>
+        /// Selects a row and scrolls to it. With a field, that field's cell becomes the active
+        /// one.
+        /// </summary>
+        public void SelectRow(GameDataRow row, string field = null)
         {
             SetSelection(new List<int> { row.Id }, TreeViewSelectionOptions.RevealAndFrame);
+            ActiveColumn = string.IsNullOrEmpty(field)
+                ? null
+                : _table.Schema.Columns.FirstOrDefault(column => column.Field == field);
             SelectionChangedByUser?.Invoke();
+        }
+
+        /// <summary>The names of the rows as they are shown, top to bottom, without the headings.</summary>
+        public List<string> GetShownRowNames()
+        {
+            return GetRows().OfType<RowItem>().Select(item => item.Row.Name).ToList();
+        }
+
+        /// <summary>Call after values changed, so the color scale is worked out again.</summary>
+        public void InvalidateScale()
+        {
+            _isScaleDirty = true;
+        }
+
+        /// <summary>
+        /// Where a row's number sits among its column's values: 0 for the lowest, 1 for the
+        /// highest. False when the column has no numbers or they are all the same.
+        /// </summary>
+        public bool TryGetScale(GameDataRow row, GameDataColumn column, out float ratio)
+        {
+            ratio = 0f;
+            UpdateSpans();
+
+            if (
+                !_spans.TryGetValue(column, out var span)
+                || !TryGetNumber(row.Find(column.Field), out var value)
+            )
+            {
+                return false;
+            }
+
+            ratio = Mathf.Clamp01((float)((value - span.x) / (span.y - span.x)));
+            return true;
+        }
+
+        private void UpdateSpans()
+        {
+            if (!_isScaleDirty)
+            {
+                return;
+            }
+
+            _isScaleDirty = false;
+            _spans.Clear();
+
+            foreach (var column in _table.Schema.Columns.Where(column => column.IsNumber))
+            {
+                var min = double.MaxValue;
+                var max = double.MinValue;
+
+                foreach (var row in _table.Rows)
+                {
+                    if (TryGetNumber(row.Find(column.Field), out var value))
+                    {
+                        min = Math.Min(min, value);
+                        max = Math.Max(max, value);
+                    }
+                }
+
+                if (max > min)
+                {
+                    _spans[column] = new Vector2((float)min, (float)max);
+                }
+            }
+        }
+
+        private static bool TryGetNumber(SerializedProperty property, out double value)
+        {
+            value = 0d;
+
+            if (property == null)
+            {
+                return false;
+            }
+
+            switch (property.propertyType)
+            {
+                case SerializedPropertyType.Integer:
+                    value = property.longValue;
+                    return true;
+                case SerializedPropertyType.Float:
+                    value = property.doubleValue;
+                    return true;
+                default:
+                    return false;
+            }
         }
 
         /// <summary>Starts renaming an asset row in place.</summary>
@@ -136,8 +249,9 @@ namespace UltimateLazy.Tools.Editor
             var isGrouped = _table.Rows.Any(row => row.Group != null);
             string currentGroup = null;
             var groupIndex = 0;
+            _isScaleDirty = true;
 
-            foreach (var row in _table.Rows)
+            foreach (var row in GetSortedRows())
             {
                 if (isGrouped && (items.Count == 0 || row.Group != currentGroup))
                 {
@@ -173,6 +287,94 @@ namespace UltimateLazy.Tools.Editor
             }
 
             return root;
+        }
+
+        /// <summary>
+        /// The table's rows, sorted by the column whose heading was clicked. Groups stay
+        /// together and in their order; only the rows inside each one move.
+        /// </summary>
+        private List<GameDataRow> GetSortedRows()
+        {
+            var state = multiColumnHeader.state;
+            var sorted = state.sortedColumnIndex;
+            if (sorted < 0 || sorted >= state.columns.Length)
+            {
+                return _table.Rows.ToList();
+            }
+
+            var column = sorted == 0 ? null : _table.Schema.Columns[sorted - 1];
+            var direction = state.columns[sorted].sortedAscending ? 1 : -1;
+
+            var groups = new Dictionary<string, int>();
+            foreach (var row in _table.Rows)
+            {
+                var key = row.Group ?? string.Empty;
+                if (!groups.ContainsKey(key))
+                {
+                    groups[key] = groups.Count;
+                }
+            }
+
+            var comparer = Comparer<GameDataRow>.Create(
+                (a, b) => direction * Compare(a, b, column)
+            );
+
+            // OrderBy is stable, so rows with the same value keep their table order.
+            return _table
+                .Rows.OrderBy(row => groups[row.Group ?? string.Empty])
+                .ThenBy(row => row, comparer)
+                .ToList();
+        }
+
+        private static int Compare(GameDataRow a, GameDataRow b, GameDataColumn column)
+        {
+            if (column == null)
+            {
+                return EditorUtility.NaturalCompare(a.Name, b.Name);
+            }
+
+            var first = a.Find(column.Field);
+            var second = b.Find(column.Field);
+            if (first == null || second == null)
+            {
+                return (first == null ? 1 : 0).CompareTo(second == null ? 1 : 0);
+            }
+
+            switch (first.propertyType)
+            {
+                case SerializedPropertyType.Integer:
+                    return first.longValue.CompareTo(second.longValue);
+                case SerializedPropertyType.Float:
+                    return first.doubleValue.CompareTo(second.doubleValue);
+                case SerializedPropertyType.Boolean:
+                    return first.boolValue.CompareTo(second.boolValue);
+                case SerializedPropertyType.Enum:
+                    return first.enumValueIndex.CompareTo(second.enumValueIndex);
+                case SerializedPropertyType.String:
+                    return EditorUtility.NaturalCompare(first.stringValue, second.stringValue);
+                case SerializedPropertyType.ObjectReference:
+                    return EditorUtility.NaturalCompare(
+                        GetName(first.objectReferenceValue),
+                        GetName(second.objectReferenceValue)
+                    );
+                case SerializedPropertyType.Color:
+                    return first.colorValue.grayscale.CompareTo(second.colorValue.grayscale);
+                case SerializedPropertyType.Vector2:
+                    return first.vector2Value.sqrMagnitude.CompareTo(
+                        second.vector2Value.sqrMagnitude
+                    );
+                case SerializedPropertyType.Vector3:
+                    return first.vector3Value.sqrMagnitude.CompareTo(
+                        second.vector3Value.sqrMagnitude
+                    );
+                default:
+                    return 0;
+            }
+        }
+
+        private static string GetName(UnityEngine.Object value)
+        {
+            return value != null ? value.name : string.Empty;
         }
 
         protected override bool DoesItemMatchSearch(TreeViewItem item, string search)
@@ -211,7 +413,7 @@ namespace UltimateLazy.Tools.Editor
                 }
                 else
                 {
-                    ValueCell(cell, row, _table.Schema.Columns[column - 1]);
+                    ValueCell(cell, row, _table.Schema.Columns[column - 1], args.selected);
                 }
             }
 
@@ -268,12 +470,23 @@ namespace UltimateLazy.Tools.Editor
             }
         }
 
-        private static void ValueCell(Rect cell, GameDataRow row, GameDataColumn column)
+        private void ValueCell(Rect cell, GameDataRow row, GameDataColumn column, bool isSelected)
         {
             var property = row.Find(column.Field);
             if (property == null)
             {
                 return;
+            }
+
+            // The click goes on to the field below; it only says which cell is the active one.
+            var current = Event.current;
+            if (
+                current.type == EventType.MouseDown
+                && current.button == 0
+                && cell.Contains(current.mousePosition)
+            )
+            {
+                Activate(row, column);
             }
 
             var hasIssue = Tint(cell, row, column.Field);
@@ -287,13 +500,36 @@ namespace UltimateLazy.Tools.Editor
             // A nested label width of zero keeps number fields from reserving room for a label.
             var labelWidth = EditorGUIUtility.labelWidth;
             EditorGUIUtility.labelWidth = 1f;
-            EditorGUI.PropertyField(field, property, GUIContent.none, false);
+
+            if (!RangeCell(field, property, column))
+            {
+                EditorGUI.PropertyField(field, property, GUIContent.none, false);
+            }
+
             EditorGUIUtility.labelWidth = labelWidth;
+
+            if (current.type == EventType.Repaint)
+            {
+                if (!hasIssue && _showColorScale && TryGetScale(row, column, out var ratio))
+                {
+                    var tint = ScaleColor;
+                    tint.a = ratio * MaxScaleAlpha;
+                    EditorGUI.DrawRect(field, tint);
+                }
+
+                if (isSelected && column == ActiveColumn && GetSelection().Count == 1)
+                {
+                    var frame = cell;
+                    frame.yMin += 1f;
+                    frame.yMax -= 1f;
+                    Frame(frame, ActiveFrame);
+                }
+            }
 
             if (hasIssue && row.TryGetIssue(column.Field, out var issue))
             {
                 // The field covers most of the tint, so the problem also gets a frame around it.
-                if (Event.current.type == EventType.Repaint)
+                if (current.type == EventType.Repaint)
                 {
                     Frame(
                         field,
@@ -303,6 +539,65 @@ namespace UltimateLazy.Tools.Editor
 
                 GUI.Label(cell, new GUIContent(string.Empty, issue.Message));
             }
+        }
+
+        /// <summary>
+        /// Unity draws a [Range] field as a slider, which has no room in a cell. Here it is a
+        /// plain number that stays inside the range; the slider is below the table.
+        /// </summary>
+        private static bool RangeCell(
+            Rect field,
+            SerializedProperty property,
+            GameDataColumn column
+        )
+        {
+            if (!column.HasRange)
+            {
+                return false;
+            }
+
+            if (property.propertyType == SerializedPropertyType.Integer)
+            {
+                EditorGUI.BeginChangeCheck();
+                var value = EditorGUI.IntField(field, property.intValue);
+                if (EditorGUI.EndChangeCheck())
+                {
+                    property.intValue = Mathf.Clamp(
+                        value,
+                        Mathf.CeilToInt(column.RangeMin),
+                        Mathf.FloorToInt(column.RangeMax)
+                    );
+                }
+
+                return true;
+            }
+
+            if (property.propertyType == SerializedPropertyType.Float)
+            {
+                EditorGUI.BeginChangeCheck();
+                var value = EditorGUI.FloatField(field, property.floatValue);
+                if (EditorGUI.EndChangeCheck())
+                {
+                    property.floatValue = Mathf.Clamp(value, column.RangeMin, column.RangeMax);
+                }
+
+                return true;
+            }
+
+            return false;
+        }
+
+        private void Activate(GameDataRow row, GameDataColumn column)
+        {
+            // Editing a cell of another row moves the selection there, so the panel below the
+            // table always talks about the row being edited.
+            if (!IsSelected(row.Id))
+            {
+                SetSelection(new List<int> { row.Id });
+            }
+
+            ActiveColumn = column;
+            SelectionChangedByUser?.Invoke();
         }
 
         private static void Frame(Rect rect, Color color)
@@ -340,6 +635,8 @@ namespace UltimateLazy.Tools.Editor
 
         protected override void SelectionChanged(IList<int> selectedIds)
         {
+            // A click on a row's name selects the row, not one of its values.
+            ActiveColumn = null;
             SelectionChangedByUser?.Invoke();
         }
 
@@ -407,6 +704,120 @@ namespace UltimateLazy.Tools.Editor
             }
 
             RowsChanged?.Invoke();
+        }
+    }
+
+    /// <summary>
+    /// The sheet's header. Columns that come from one nested struct share a heading above
+    /// their own, and a click on a column sorts the rows by it.
+    /// </summary>
+    internal sealed class GameDataHeader : MultiColumnHeader
+    {
+        private const float GroupBandHeight = 16f;
+        private static readonly Color GroupLine = new Color(0.5f, 0.5f, 0.5f, 0.6f);
+
+        private readonly GameDataSchema _schema;
+        private readonly bool _hasGroups;
+        private GUIStyle _groupStyle;
+
+        public GameDataHeader(MultiColumnHeaderState state, GameDataSchema schema)
+            : base(state)
+        {
+            _schema = schema;
+            _hasGroups = schema.Columns.Any(column => column.Group != null);
+            canSort = true;
+            height = DefaultGUI.defaultHeight + (_hasGroups ? GroupBandHeight : 0f);
+        }
+
+        protected override void ColumnHeaderGUI(
+            MultiColumnHeaderState.Column column,
+            Rect headerRect,
+            int columnIndex
+        )
+        {
+            if (!_hasGroups)
+            {
+                base.ColumnHeaderGUI(column, headerRect, columnIndex);
+                return;
+            }
+
+            var band = headerRect;
+            band.height = GroupBandHeight;
+            var own = headerRect;
+            own.yMin += GroupBandHeight;
+
+            var group = GetGroup(columnIndex);
+            if (group != null && Event.current.type == EventType.Repaint)
+            {
+                DrawGroup(band, group, columnIndex);
+            }
+
+            base.ColumnHeaderGUI(column, own, columnIndex);
+        }
+
+        protected override void AddColumnHeaderContextMenuItems(GenericMenu menu)
+        {
+            if (state.sortedColumnIndex >= 0)
+            {
+                menu.AddItem(new GUIContent("Clear Sorting"), false, () => sortedColumnIndex = -1);
+            }
+            else
+            {
+                menu.AddDisabledItem(new GUIContent("Clear Sorting"));
+            }
+
+            menu.AddSeparator(string.Empty);
+            base.AddColumnHeaderContextMenuItems(menu);
+        }
+
+        private string GetGroup(int columnIndex)
+        {
+            return columnIndex > 0 && columnIndex <= _schema.Columns.Count
+                ? _schema.Columns[columnIndex - 1].Group
+                : null;
+        }
+
+        private void DrawGroup(Rect band, string group, int columnIndex)
+        {
+            if (_groupStyle == null)
+            {
+                _groupStyle = new GUIStyle(EditorStyles.miniBoldLabel)
+                {
+                    alignment = TextAnchor.MiddleLeft,
+                    clipping = TextClipping.Clip,
+                };
+            }
+
+            var visible = state.visibleColumns;
+            var position = Array.IndexOf(visible, columnIndex);
+            var isFirst = position <= 0 || GetGroup(visible[position - 1]) != group;
+            var isLast = position == visible.Length - 1 || GetGroup(visible[position + 1]) != group;
+
+            // A line under the heading, as wide as the columns it covers.
+            var line = new Rect(band.x, band.yMax - 1f, band.width, 1f);
+            line.xMin += isFirst ? 4f : 0f;
+            line.xMax -= isLast ? 4f : 0f;
+            EditorGUI.DrawRect(line, GroupLine);
+
+            if (!isFirst)
+            {
+                return;
+            }
+
+            // The name is written once, across every column of the group.
+            var label = band;
+            label.xMin += 4f;
+            for (var next = position + 1; next < visible.Length; next++)
+            {
+                if (GetGroup(visible[next]) != group)
+                {
+                    break;
+                }
+
+                label.xMax += state.columns[visible[next]].width;
+            }
+
+            GUI.Label(label, group, _groupStyle);
         }
     }
 

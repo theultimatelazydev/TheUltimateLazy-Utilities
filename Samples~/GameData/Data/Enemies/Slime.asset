@@ -16,6 +16,9 @@ MonoBehaviour:
   health: 20
   speed: 1.5
   damage: 4
+  resistances:
+    fire: 0
+    ice: 0.5
   drop: {fileID: 11400000, guid: e4247c27b2b154326ada99274cd2be05, type: 2}
   isEnabled: 1
   abilities:

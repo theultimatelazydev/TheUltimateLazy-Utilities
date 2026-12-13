@@ -4,7 +4,7 @@
 
 [![Unity](https://img.shields.io/badge/Unity-2021.2%2B-black?logo=unity)](https://unity.com/)
 [![UPM](https://img.shields.io/badge/UPM-dev.theultimatelazy.utilities-blue)](https://docs.unity3d.com/Manual/upm-git.html)
-[![Version](https://img.shields.io/badge/version-0.5.0-orange)](package.json)
+[![Version](https://img.shields.io/badge/version-0.6.0-orange)](package.json)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE.md)
 
 A small, dependency-free Unity package with editor tooling and runtime bits I kept
@@ -350,13 +350,31 @@ Every `EnemyData` asset in the project is now a row of the **Enemies** tab.
 
 Every field Unity saves becomes a column when its value fits in a cell: numbers, text,
 toggles, enums, references to other assets, vectors, colors, curves and gradients. Lists
-and nested objects don't fit, so they are edited in a panel below the table when a single
-row is selected.
+don't fit, so they are edited in a panel below the table when a single row is selected.
+
+A `[Serializable]` struct or class of your own inside a row is split into its fields. They
+become columns that share a heading above their own:
+
+```csharp
+[Serializable]
+public struct Resistances
+{
+    [Range(0f, 1f)] public float fire;
+    [Range(0f, 1f)] public float ice;
+}
+
+public class EnemyData : ScriptableObject
+{
+    public int health;
+    public Resistances resistances;   // columns "Fire" and "Ice" under "Resistances"
+}
+```
 
 | Attribute on a field | What it does |
 | --- | --- |
-| `[GameDataColumn(Title = "On", Width = 40, Order = 1)]` | Changes the heading, the width or the position of the column. |
+| `[GameDataColumn(Title = "On", Width = 40, Order = 1)]` | Changes the heading, the width or the position of the column. On a nested struct, `Title` is the shared heading. |
 | `[GameDataHide]` | Leaves the field out of the window. `[HideInInspector]` does the same. |
+| Unity's `[Tooltip("...")]` | Says what the field is for. Shown when the pointer is on the heading, and below the table when one of its cells is clicked. |
 
 ### Finding what is wrong
 
@@ -388,6 +406,7 @@ public class EnemyData : ScriptableObject, IGameDataValidated
 
 `IGameDataValidated` works on an asset, on a list element, and on the asset that holds a
 list table (for problems about the table as a whole, such as two rows with the same name).
+For a field of a nested struct, name it by its path: `issues.Error("...", "resistances.fire")`.
 
 The same checks can run from code, for example to stop a build while the data has errors:
 
@@ -410,7 +429,24 @@ if (GameDataValidation.HasErrors()) { /* fail the build */ }
 - Right-click a row to duplicate, rename, delete or find it in the Project window.
   Deleting an asset row moves the file to the system trash.
 - Double-click a row to select its asset.
-- The search box filters rows by name.
+
+### Reading the table
+
+- **Sort:** click a column's heading to sort the rows by it, and again for the other
+  direction. Groups stay together; the rows move inside them. Right-click the header and
+  pick **Clear Sorting** to go back to the table's own order.
+- **Group:** the **Group** menu puts rows with the same value in a column together under
+  a heading. It starts on the `GroupBy` from the code, and **None** shows a flat list.
+- **Color Scale:** tints each number by where it sits among its column's values, lightest
+  for the lowest and strongest for the highest, so the outliers stand out.
+- **Search:** text found in a row's name keeps those rows. Otherwise, text found in a
+  column's heading or tooltip keeps those columns, for every row.
+
+### Working on one value
+
+Click a cell and the panel below the table shows that value with more room: the field's
+tooltip, its limits from `[Min]` and `[Range]`, a slider when it has a range, and `-` and
+`+` buttons that move a number by the chosen **Step** without leaving the limits.
 
 To try it with ready-made data, import the **Game Data** sample from the Package Manager.
 
@@ -665,7 +701,9 @@ the window on a tab.
 - [ ] Grayscale variant for Sprite Renderer material property blocks (no material instancing)
 - [ ] More runtime utilities (extension methods, singletons, object pooling)
 - [x] A spreadsheet-style window for editing game data assets
-- [ ] Game Data: CSV export and import, editing several rows at once, sorting by column
+- [ ] Game Data: CSV export and import, editing several rows at once
+- [ ] Game Data: previews (charts for the selected row or column) and a sidebar for
+      projects with many tables
 - [x] Tagged releases so consumers can pin versions
 
 ## Contributing

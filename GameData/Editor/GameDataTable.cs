@@ -22,6 +22,9 @@ namespace UltimateLazy.Tools.Editor
 
         /// <summary>Index in the list for a list row; -1 for an asset row.</summary>
         public int Index = -1;
+
+        /// <summary>Position in the table before any grouping: by asset name, then list order.</summary>
+        public int Order;
         public string Name = string.Empty;
         public string Group;
         public int GroupOrder;
@@ -95,9 +98,33 @@ namespace UltimateLazy.Tools.Editor
         public int ErrorCount { get; private set; }
         public int WarningCount { get; private set; }
 
+        /// <summary>
+        /// Path of the field rows are grouped by. Starts as the one set in the code; empty for
+        /// no groups. Call <see cref="Regroup"/> after changing it.
+        /// </summary>
+        public string GroupBy;
+
         public GameDataTable(GameDataSchema schema)
         {
             Schema = schema;
+            GroupBy = schema.GroupBy;
+        }
+
+        /// <summary>Puts the rows in groups again, after <see cref="GroupBy"/> changed.</summary>
+        public void Regroup()
+        {
+            UpdateNamesAndGroups();
+            SortByGroup();
+        }
+
+        private void SortByGroup()
+        {
+            var sorted = Rows.OrderBy(row => row.GroupOrder)
+                .ThenBy(row => row.Group ?? string.Empty, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(row => row.Order)
+                .ToList();
+            Rows.Clear();
+            Rows.AddRange(sorted);
         }
 
         public void Dispose()
@@ -133,6 +160,7 @@ namespace UltimateLazy.Tools.Editor
                             Id = MakeId(asset, -1, usedIds),
                             Asset = asset,
                             Serialized = serialized,
+                            Order = Rows.Count,
                         }
                     );
                     continue;
@@ -152,6 +180,7 @@ namespace UltimateLazy.Tools.Editor
                             Id = MakeId(asset, i, usedIds),
                             Asset = asset,
                             Serialized = serialized,
+                            Order = Rows.Count,
                             ListPath = list.propertyPath,
                             Index = i,
                         }
@@ -160,13 +189,7 @@ namespace UltimateLazy.Tools.Editor
             }
 
             UpdateNamesAndGroups();
-
-            var sorted = Rows.OrderBy(row => row.GroupOrder)
-                .ThenBy(row => row.Group ?? string.Empty, StringComparer.OrdinalIgnoreCase)
-                .ToList();
-            Rows.Clear();
-            Rows.AddRange(sorted);
-
+            SortByGroup();
             Validate();
         }
 
@@ -430,10 +453,17 @@ namespace UltimateLazy.Tools.Editor
                 row.Group = null;
                 row.GroupOrder = 0;
 
-                var group = row.Find(Schema.GroupBy);
+                var group = row.Find(GroupBy);
                 if (group != null)
                 {
-                    row.Group = GetDisplayValue(group, out row.GroupOrder);
+                    var column = Schema.Columns.FirstOrDefault(candidate =>
+                        candidate.Field == GroupBy
+                    );
+                    row.Group = GetDisplayValue(
+                        group,
+                        column?.Title ?? group.displayName,
+                        out row.GroupOrder
+                    );
                 }
                 else if (isSplitByAsset)
                 {
@@ -442,7 +472,11 @@ namespace UltimateLazy.Tools.Editor
             }
         }
 
-        private static string GetDisplayValue(SerializedProperty property, out int order)
+        private static string GetDisplayValue(
+            SerializedProperty property,
+            string title,
+            out int order
+        )
         {
             order = 0;
 
@@ -458,9 +492,7 @@ namespace UltimateLazy.Tools.Editor
                         : property.stringValue;
                 case SerializedPropertyType.Boolean:
                     order = property.boolValue ? 0 : 1;
-                    return property.boolValue
-                        ? property.displayName
-                        : $"Not {property.displayName}";
+                    return property.boolValue ? title : $"Not {title}";
                 case SerializedPropertyType.ObjectReference:
                     return property.objectReferenceValue != null
                         ? property.objectReferenceValue.name
@@ -488,13 +520,17 @@ namespace UltimateLazy.Tools.Editor
                 case SerializedPropertyType.ObjectReference:
                     if (column.IsRequired && property.objectReferenceValue == null)
                     {
-                        Error(row, column, $"{column.Title} is required and has nothing assigned");
+                        Error(
+                            row,
+                            column,
+                            $"{column.FullTitle} is required and has nothing assigned"
+                        );
                     }
                     break;
                 case SerializedPropertyType.String:
                     if (column.IsRequired && string.IsNullOrWhiteSpace(property.stringValue))
                     {
-                        Error(row, column, $"{column.Title} is required and is empty");
+                        Error(row, column, $"{column.FullTitle} is required and is empty");
                     }
                     break;
                 case SerializedPropertyType.Integer:
@@ -515,7 +551,7 @@ namespace UltimateLazy.Tools.Editor
                 Error(
                     row,
                     column,
-                    $"{column.Title} is {text}, below the minimum of {Format(column.Min)}"
+                    $"{column.FullTitle} is {text}, below the minimum of {Format(column.Min)}"
                 );
             }
 
@@ -524,7 +560,7 @@ namespace UltimateLazy.Tools.Editor
                 Error(
                     row,
                     column,
-                    $"{column.Title} is {text}, outside {Format(column.RangeMin)} to {Format(column.RangeMax)}"
+                    $"{column.FullTitle} is {text}, outside {Format(column.RangeMin)} to {Format(column.RangeMax)}"
                 );
             }
         }

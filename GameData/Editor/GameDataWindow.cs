@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using UltimateLazy.Tools.GameData;
 using UnityEditor;
@@ -26,6 +28,19 @@ namespace UltimateLazy.Tools.Editor
         private const int MaxVisibleIssues = 5;
         private const float MaxDetailsHeight = 220f;
 
+        private static readonly double[] Steps = { 0.01, 0.1, 1, 10 };
+        private static readonly string[] StepLabels = { "0.01", "0.1", "1", "10" };
+        private static readonly double[] WholeSteps = { 1, 10, 100 };
+        private static readonly string[] WholeStepLabels = { "1", "10", "100" };
+
+        /// <summary>What the user chose for a table, kept while the window is open.</summary>
+        [Serializable]
+        private class TableSettings
+        {
+            public string Table;
+            public string GroupBy;
+        }
+
         private const string GettingStartedCode =
             "using UltimateLazy.Tools.GameData;\n"
             + "using UnityEngine;\n\n"
@@ -52,12 +67,39 @@ namespace UltimateLazy.Tools.Editor
         [SerializeField]
         private Vector2 _detailsScroll;
 
+        [SerializeField]
+        private bool _isColorScale = true;
+
+        [SerializeField]
+        private int _stepIndex = 1;
+
+        [SerializeField]
+        private int _wholeStepIndex;
+
+        [SerializeField]
+        private List<TableSettings> _tableSettings = new List<TableSettings>();
+
+        [SerializeField]
+        private string _search = string.Empty;
+
+        // The columns that were shown before a search narrowed them down, and the header they
+        // belong to, so they can be put back.
+        [NonSerialized]
+        private MultiColumnHeaderState _searchHeader;
+
+        [NonSerialized]
+        private int[] _columnsBeforeSearch;
+
+        // The column whose value is shown below the table, picked together with the row.
+        [NonSerialized]
+        private GameDataColumn _detailsColumn;
+
         // The row whose extra fields are shown. Picked at the start of a frame, because a click
         // changes the selection halfway through one.
-        [System.NonSerialized]
+        [NonSerialized]
         private GameDataRow _detailsRow;
 
-        [System.NonSerialized]
+        [NonSerialized]
         private int _detailsRowId;
 
         private readonly List<GameDataTable> _tables = new List<GameDataTable>();
@@ -104,6 +146,7 @@ namespace UltimateLazy.Tools.Editor
             _current = table;
             _selectedTable = tableName;
             _treeState = new TreeViewState();
+            _search = string.Empty;
             BuildTree();
             Repaint();
         }
@@ -123,6 +166,12 @@ namespace UltimateLazy.Tools.Editor
             foreach (var schema in GameDataSchema.FindAll())
             {
                 var table = new GameDataTable(schema);
+                var settings = _tableSettings.Find(candidate => candidate.Table == schema.Name);
+                if (settings != null)
+                {
+                    table.GroupBy = settings.GroupBy;
+                }
+
                 table.Refresh();
                 _tables.Add(table);
             }
@@ -179,6 +228,7 @@ namespace UltimateLazy.Tools.Editor
 
         private void BuildTree()
         {
+            RestoreColumns();
             _tree = null;
 
             if (_current == null || _current.Schema.Kind == GameDataTableKind.Form)
@@ -201,12 +251,155 @@ namespace UltimateLazy.Tools.Editor
             _tree.RowsChanged += RequestRefresh;
             _tree.SelectionChangedByUser += Repaint;
             _tree.ContextMenuRequested += ShowContextMenu;
+            _tree.ShowColorScale = _isColorScale;
+            ApplySearch();
         }
 
         private void OnDataChanged()
         {
             _current?.Validate();
+            _tree?.InvalidateScale();
             Repaint();
+        }
+
+        /// <summary>
+        /// Groups the rows of the table on screen by a column, or by nothing with an empty
+        /// name. The choice is kept for the table while the window is open.
+        /// </summary>
+        internal void SetGroupBy(string field)
+        {
+            if (_current == null || _tree == null)
+            {
+                return;
+            }
+
+            var settings = _tableSettings.Find(candidate =>
+                candidate.Table == _current.Schema.Name
+            );
+            if (settings == null)
+            {
+                settings = new TableSettings { Table = _current.Schema.Name };
+                _tableSettings.Add(settings);
+            }
+
+            settings.GroupBy = field ?? string.Empty;
+            _current.GroupBy = settings.GroupBy;
+            _current.Regroup();
+            _tree.Reload();
+            _tree.ExpandAll();
+            Repaint();
+        }
+
+        /// <summary>
+        /// Filters the sheet. Text found in a row's name keeps those rows, with every column.
+        /// Otherwise text found in a column's heading, path or tooltip keeps those columns,
+        /// with every row.
+        /// </summary>
+        internal void SetSearch(string search)
+        {
+            _search = search ?? string.Empty;
+            ApplySearch();
+            Repaint();
+        }
+
+        private void ApplySearch()
+        {
+            RestoreColumns();
+
+            if (_tree == null)
+            {
+                return;
+            }
+
+            var search = (_search ?? string.Empty).Trim();
+            _tree.searchString = search;
+
+            if (
+                search.Length == 0
+                || _current.Rows.Any(row =>
+                    row.Name.IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0
+                )
+            )
+            {
+                return;
+            }
+
+            var columns = _current
+                .Schema.Columns.Select((column, index) => column.Matches(search) ? index + 1 : 0)
+                .Where(index => index > 0)
+                .ToList();
+            if (columns.Count == 0)
+            {
+                return;
+            }
+
+            // No row has that name but columns do: keep every row and show only those columns.
+            var header = _tree.multiColumnHeader.state;
+            _searchHeader = header;
+            _columnsBeforeSearch = header.visibleColumns;
+            header.visibleColumns = new[] { 0 }.Concat(columns).ToArray();
+            _tree.searchString = string.Empty;
+        }
+
+        private void RestoreColumns()
+        {
+            if (_searchHeader != null && _columnsBeforeSearch != null)
+            {
+                _searchHeader.visibleColumns = _columnsBeforeSearch;
+            }
+
+            _searchHeader = null;
+            _columnsBeforeSearch = null;
+        }
+
+        /// <summary>
+        /// Moves a number one step up or down, staying inside the limits set by [Min] and
+        /// [Range]. Whole numbers have their own step, so they never move by a fraction.
+        /// </summary>
+        internal void NudgeValue(GameDataRow row, GameDataColumn column, int direction)
+        {
+            var property = row.Find(column.Field);
+            if (property == null)
+            {
+                return;
+            }
+
+            if (property.propertyType == SerializedPropertyType.Integer)
+            {
+                var step = WholeSteps[Mathf.Clamp(_wholeStepIndex, 0, WholeSteps.Length - 1)];
+                property.longValue = (long)Clamp(column, property.longValue + step * direction);
+            }
+            else if (property.propertyType == SerializedPropertyType.Float)
+            {
+                // Rounded, so ten steps of 0.1 give 1 and not 0.99999994.
+                var step = Steps[Mathf.Clamp(_stepIndex, 0, Steps.Length - 1)];
+                property.doubleValue = Clamp(
+                    column,
+                    Math.Round(property.doubleValue + step * direction, 4)
+                );
+            }
+            else
+            {
+                return;
+            }
+
+            row.Serialized.ApplyModifiedProperties();
+            OnDataChanged();
+        }
+
+        private static double Clamp(GameDataColumn column, double value)
+        {
+            if (column.HasRange)
+            {
+                value = Math.Min(Math.Max(value, column.RangeMin), column.RangeMax);
+            }
+
+            if (column.HasMin)
+            {
+                value = Math.Max(value, column.Min);
+            }
+
+            return value;
         }
 
         private void OnGUI()
@@ -227,9 +420,20 @@ namespace UltimateLazy.Tools.Editor
                 }
 
                 _detailsRow = FindDetailsRow();
+                _detailsColumn = _detailsRow != null ? _tree.ActiveColumn : null;
+
+                if (_detailsColumn == null && _current?.Schema.DetailFields.Count == 0)
+                {
+                    _detailsRow = null;
+                }
             }
 
             DrawToolbar();
+
+            if (_tree != null)
+            {
+                DrawSheetToolbar();
+            }
 
             if (_current == null)
             {
@@ -274,25 +478,6 @@ namespace UltimateLazy.Tools.Editor
 
                 GUILayout.FlexibleSpace();
 
-                if (_tree != null)
-                {
-                    _tree.searchString = _searchField.OnToolbarGUI(
-                        _tree.searchString,
-                        GUILayout.MinWidth(80f),
-                        GUILayout.MaxWidth(200f)
-                    );
-
-                    if (
-                        GUILayout.Button(
-                            new GUIContent("Add Row", "Adds an entry to this table"),
-                            EditorStyles.toolbarButton
-                        )
-                    )
-                    {
-                        EditorApplication.delayCall += AddRow;
-                    }
-                }
-
                 if (
                     GUILayout.Button(
                         new GUIContent("Refresh", "Reads the assets and checks them again"),
@@ -322,6 +507,98 @@ namespace UltimateLazy.Tools.Editor
                     EditorStyles.toolbarButton
                 );
             }
+        }
+
+        /// <summary>The second row of the toolbar, with what only a sheet has.</summary>
+        private void DrawSheetToolbar()
+        {
+            using (new EditorGUILayout.HorizontalScope(EditorStyles.toolbar))
+            {
+                var grouped = _current.Schema.Columns.FirstOrDefault(column =>
+                    column.Field == _current.GroupBy
+                );
+                var content = new GUIContent(
+                    $"Group: {grouped?.FullTitle ?? "None"}",
+                    "Puts rows with the same value in this column together under a heading"
+                );
+                var rect = GUILayoutUtility.GetRect(
+                    content,
+                    EditorStyles.toolbarDropDown,
+                    GUILayout.MinWidth(90f)
+                );
+
+                if (
+                    EditorGUI.DropdownButton(
+                        rect,
+                        content,
+                        FocusType.Passive,
+                        EditorStyles.toolbarDropDown
+                    )
+                )
+                {
+                    ShowGroupMenu(rect);
+                }
+
+                var isColorScale = GUILayout.Toggle(
+                    _isColorScale,
+                    new GUIContent(
+                        "Color Scale",
+                        "Tints each number by where it sits among its column's values"
+                    ),
+                    EditorStyles.toolbarButton
+                );
+                if (isColorScale != _isColorScale)
+                {
+                    _isColorScale = isColorScale;
+                    _tree.ShowColorScale = isColorScale;
+                }
+
+                GUILayout.FlexibleSpace();
+
+                var search = _searchField.OnToolbarGUI(
+                    _search,
+                    GUILayout.MinWidth(80f),
+                    GUILayout.MaxWidth(220f)
+                );
+                if (search != _search)
+                {
+                    SetSearch(search);
+                }
+
+                if (
+                    GUILayout.Button(
+                        new GUIContent("Add Row", "Adds an entry to this table"),
+                        EditorStyles.toolbarButton
+                    )
+                )
+                {
+                    EditorApplication.delayCall += AddRow;
+                }
+            }
+        }
+
+        private void ShowGroupMenu(Rect rect)
+        {
+            var menu = new GenericMenu();
+            menu.AddItem(
+                new GUIContent("None"),
+                string.IsNullOrEmpty(_current.GroupBy),
+                () => SetGroupBy(string.Empty)
+            );
+            menu.AddSeparator(string.Empty);
+
+            foreach (var column in _current.Schema.Columns.Where(column => column.CanGroupBy))
+            {
+                var field = column.Field;
+                menu.AddItem(
+                    // A slash would open a submenu.
+                    new GUIContent(column.FullTitle.Replace('/', '-')),
+                    field == _current.GroupBy,
+                    () => SetGroupBy(field)
+                );
+            }
+
+            menu.DropDown(rect);
         }
 
         private static string DescribeCounts(GameDataTable table)
@@ -401,7 +678,7 @@ namespace UltimateLazy.Tools.Editor
 
         private GameDataRow FindDetailsRow()
         {
-            if (_current == null || _tree == null || _current.Schema.DetailFields.Count == 0)
+            if (_current == null || _tree == null)
             {
                 return null;
             }
@@ -420,10 +697,146 @@ namespace UltimateLazy.Tools.Editor
 
             row.Serialized.UpdateIfRequiredOrScript();
 
-            var properties = _current
-                .Schema.DetailFields.Select(row.Find)
-                .Where(property => property != null)
-                .ToList();
+            if (_detailsColumn != null)
+            {
+                DrawValueDetails(row, _detailsColumn);
+            }
+
+            DrawExtraFields(row);
+        }
+
+        /// <summary>
+        /// The value of the active cell with room to work on it: what the field is for, its
+        /// limits, a slider when it has a range, and buttons that move it a step at a time.
+        /// </summary>
+        private void DrawValueDetails(GameDataRow row, GameDataColumn column)
+        {
+            var property = row.Find(column.Field);
+            if (property == null)
+            {
+                return;
+            }
+
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                GUILayout.Label($"{row.Name} › {column.FullTitle}", EditorStyles.boldLabel);
+                GUILayout.FlexibleSpace();
+                GUILayout.Label(DescribeLimits(column), EditorStyles.miniLabel);
+            }
+
+            if (!string.IsNullOrEmpty(column.Tooltip))
+            {
+                EditorGUILayout.LabelField(column.Tooltip, EditorStyles.wordWrappedMiniLabel);
+            }
+
+            var isNumber =
+                property.propertyType == SerializedPropertyType.Integer
+                || property.propertyType == SerializedPropertyType.Float;
+
+            EditorGUI.BeginChangeCheck();
+
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                if (!isNumber)
+                {
+                    EditorGUILayout.PropertyField(property, GUIContent.none, false);
+                }
+                else
+                {
+                    if (GUILayout.Button("-", EditorStyles.miniButtonLeft, GUILayout.Width(24f)))
+                    {
+                        NudgeValue(row, column, -1);
+                    }
+
+                    if (GUILayout.Button("+", EditorStyles.miniButtonRight, GUILayout.Width(24f)))
+                    {
+                        NudgeValue(row, column, 1);
+                    }
+
+                    GUILayout.Space(4f);
+
+                    if (!column.HasRange)
+                    {
+                        EditorGUILayout.PropertyField(property, GUIContent.none, false);
+                    }
+                    else if (property.propertyType == SerializedPropertyType.Integer)
+                    {
+                        EditorGUILayout.IntSlider(
+                            property,
+                            Mathf.CeilToInt(column.RangeMin),
+                            Mathf.FloorToInt(column.RangeMax),
+                            GUIContent.none
+                        );
+                    }
+                    else
+                    {
+                        EditorGUILayout.Slider(
+                            property,
+                            column.RangeMin,
+                            column.RangeMax,
+                            GUIContent.none
+                        );
+                    }
+
+                    GUILayout.Space(8f);
+                    GUILayout.Label(
+                        new GUIContent("Step", "How much the - and + buttons change the value"),
+                        EditorStyles.miniLabel,
+                        GUILayout.Width(28f)
+                    );
+
+                    if (property.propertyType == SerializedPropertyType.Integer)
+                    {
+                        _wholeStepIndex = EditorGUILayout.Popup(
+                            Mathf.Clamp(_wholeStepIndex, 0, WholeSteps.Length - 1),
+                            WholeStepLabels,
+                            GUILayout.Width(56f)
+                        );
+                    }
+                    else
+                    {
+                        _stepIndex = EditorGUILayout.Popup(
+                            Mathf.Clamp(_stepIndex, 0, Steps.Length - 1),
+                            StepLabels,
+                            GUILayout.Width(56f)
+                        );
+                    }
+                }
+            }
+
+            if (EditorGUI.EndChangeCheck())
+            {
+                row.Serialized.ApplyModifiedProperties();
+                OnDataChanged();
+            }
+
+            EditorGUILayout.Space(4f);
+        }
+
+        private static string DescribeLimits(GameDataColumn column)
+        {
+            if (column.HasRange)
+            {
+                return $"Range {Format(column.RangeMin)} to {Format(column.RangeMax)}";
+            }
+
+            if (column.HasMin)
+            {
+                return $"Minimum {Format(column.Min)}";
+            }
+
+            return column.IsRequired ? "Required" : string.Empty;
+        }
+
+        private static string Format(float value)
+        {
+            return value.ToString("0.###", CultureInfo.InvariantCulture);
+        }
+
+        private void DrawExtraFields(GameDataRow row)
+        {
+            var paths = _current.Schema.DetailFields.Where(path => row.Find(path) != null).ToList();
+            var properties = paths.Select(row.Find).ToList();
             if (properties.Count == 0)
             {
                 return;
@@ -459,9 +872,18 @@ namespace UltimateLazy.Tools.Editor
                 _detailsScroll = scroll.scrollPosition;
                 EditorGUI.BeginChangeCheck();
 
-                foreach (var property in properties)
+                for (var i = 0; i < properties.Count; i++)
                 {
-                    EditorGUILayout.PropertyField(property, true);
+                    // A field of a nested struct says which struct it is in.
+                    var label = paths[i].Contains(".")
+                        ? new GUIContent(
+                            string.Join(
+                                " › ",
+                                paths[i].Split('.').Select(ObjectNames.NicifyVariableName)
+                            )
+                        )
+                        : null;
+                    EditorGUILayout.PropertyField(properties[i], label, true);
                 }
 
                 if (EditorGUI.EndChangeCheck())
@@ -649,7 +1071,8 @@ namespace UltimateLazy.Tools.Editor
 
             if (_tree != null)
             {
-                _tree.SelectRow(row);
+                // The cell the problem is about becomes the active one.
+                _tree.SelectRow(row, issue.Field);
             }
             else if (row.Asset != null)
             {
