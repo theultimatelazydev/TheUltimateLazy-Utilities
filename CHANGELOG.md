@@ -1,6 +1,9 @@
 # Changelog
 
-## [0.2.0] - 2026-12-13
+All notable changes to this package are documented in this file. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the package uses [Semantic Versioning](https://semver.org/).
+
+## [0.3.0] - 2026-12-13
 
 ### Added
 
@@ -44,7 +47,13 @@
   `Git ▸ Log Commits` could never find the base branch.
 - Git error messages no longer leak into the editor log.
 
+## [0.2.0]
+
+### Added
+- `UltimateLazyDev/UI/Grayscale` shader and `GrayscaleUI` material: grayscale for uGUI graphics, with stencil masking,
+  `RectMask2D` clipping and alpha clip, in Built-in and URP.
+
 ## [0.1.1]
 
-- Grayscale 2D shaders and materials for the Built-in and Universal render pipelines.
-- `GitUtils`: commit hash, short commit hash and remote URL.
+### Added
+- Grayscale 2D shaders and materials for Built-in and URP.
