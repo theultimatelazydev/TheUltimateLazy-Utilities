@@ -163,7 +163,11 @@ to a tab programmatically.
 Replaces Unity's main window title with your own template. Default:
 
 ```
-{activeScene} - {applicationTitle} - {platform} - {unityVersion} - {gitBranch}
+{activeScene} - {applicationTitle} - {platform} - {unityVersion} - {gitBranch} ({gitCommit})
+```
+
+```
+Main - MyGame - Windows, Mac, Linux - 6000.3.10f1 - feature/inventory (387acfc)
 ```
 
 Open the tab, type the title you want, and put a token in `{ }` wherever a live value
@@ -181,15 +185,16 @@ a preview shows the result before you hit **Update Window Title**.
 | `{gitCommit}` | Short hash of the current Git commit, via `GitInfoEditor` |
 | `{p4Stream}` | Perforce stream of the workspace (for example `//depot/main`), via `PerforceInfoEditor` |
 
-A token with no value is left out together with the separator before it, so a template
-like this one works in Git projects, Perforce projects and projects with neither:
+A token with no value is left out together with the separator before it and the brackets
+right around it (`( )`, `[ ]` or `< >`), so a template like this one works in Git projects,
+Perforce projects and projects with neither:
 
 ```
-{activeScene} - {applicationTitle} - {gitBranch} - {gitCommit} - {p4Stream}
+{activeScene} - {applicationTitle} - {gitBranch} ({gitCommit}) - {p4Stream}
 ```
 
 ```
-Main - MyGame - feature/inventory - 387acfc      (Git)
+Main - MyGame - feature/inventory (387acfc)      (Git)
 Main - MyGame - //depot/main                     (Perforce)
 Main - MyGame                                    (no version control)
 ```

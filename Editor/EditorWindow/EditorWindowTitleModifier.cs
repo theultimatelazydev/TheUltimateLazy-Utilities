@@ -12,7 +12,8 @@ namespace UltimateLazy.Tools.Editor
     public class EditorWindowTitleModifier : IUltimateLazyToolWindowTab
     {
         public const string DefaultTitle =
-            "{activeScene} - {applicationTitle} - {platform} - {unityVersion} - {gitBranch}";
+            "{activeScene} - {applicationTitle} - {platform} - {unityVersion}"
+            + " - {gitBranch} ({gitCommit})";
 
         // EditorPrefs: one template for every project on this computer.
         private const string kEditorPrefsKey = "tuld_WindowTitle";
@@ -122,7 +123,7 @@ namespace UltimateLazy.Tools.Editor
                 "Type the title you want and put a token in { } wherever a live value should "
                     + "go. Click a token below to add it to the end of the template.\n\n"
                     + "A token with no value (for example {p4Stream} in a Git project) is left "
-                    + "out together with the separator before it.\n\n"
+                    + "out together with the separator before it and the brackets around it.\n\n"
                     + "The title is saved for this computer and used by every project. Check the "
                     + "box below to give this project its own title instead; that one is saved "
                     + "in the project's UserSettings folder, which is normally not committed.",

@@ -13,6 +13,10 @@ namespace UltimateLazy.Tools.Editor
         // Text made only of these (and spaces) between two tokens is a separator.
         private const string SeparatorCharacters = "-–—|·•/\\:,;";
 
+        // A pair of these right around a token goes away with the token when it is empty.
+        private const string OpeningBrackets = "([<";
+        private const string ClosingBrackets = ")]>";
+
         private struct Part
         {
             public string Text;
@@ -24,7 +28,8 @@ namespace UltimateLazy.Tools.Editor
         /// <paramref name="resolveToken"/> returns for <c>name</c>. A null return means "not
         /// a token" and leaves the text as typed. An empty return removes the token together
         /// with the separator before it (or after it, for the first one), so
-        /// <c>{a} - {b} - {c}</c> with an empty <c>b</c> gives <c>a - c</c>.
+        /// <c>{a} - {b} - {c}</c> with an empty <c>b</c> gives <c>a - c</c>. Brackets right
+        /// around an empty token go with it, so <c>{a} ({b})</c> gives <c>a</c>.
         /// </summary>
         public static string Format(string template, Func<string, string> resolveToken)
         {
@@ -102,6 +107,7 @@ namespace UltimateLazy.Tools.Editor
                 }
 
                 parts.RemoveAt(index);
+                index = RemoveBracketsAround(parts, index);
 
                 if (index > 0 && IsSeparator(parts[index - 1]))
                 {
@@ -113,6 +119,48 @@ namespace UltimateLazy.Tools.Editor
                     parts.RemoveAt(index);
                 }
             }
+        }
+
+        /// <summary>
+        /// Drops a bracket pair left empty by the token that was just removed at
+        /// <paramref name="index"/>, as in "main ()". Returns where the token would be now.
+        /// </summary>
+        private static int RemoveBracketsAround(List<Part> parts, int index)
+        {
+            if (index <= 0 || index >= parts.Count)
+                return index;
+
+            Part before = parts[index - 1];
+            Part after = parts[index];
+            if (
+                before.IsToken
+                || after.IsToken
+                || before.Text.Length == 0
+                || after.Text.Length == 0
+            )
+                return index;
+
+            int bracket = OpeningBrackets.IndexOf(before.Text[before.Text.Length - 1]);
+            if (bracket < 0 || after.Text[0] != ClosingBrackets[bracket])
+                return index;
+
+            before.Text = before.Text.Substring(0, before.Text.Length - 1);
+            after.Text = after.Text.Substring(1);
+
+            // The text after goes first, so the position of the one before stays valid.
+            if (after.Text.Length > 0)
+                parts[index] = after;
+            else
+                parts.RemoveAt(index);
+
+            if (before.Text.Length > 0)
+            {
+                parts[index - 1] = before;
+                return index;
+            }
+
+            parts.RemoveAt(index - 1);
+            return index - 1;
         }
 
         private static bool IsTokenName(string name)

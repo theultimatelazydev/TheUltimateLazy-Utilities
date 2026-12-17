@@ -3,6 +3,20 @@
 All notable changes to this package are documented in this file. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the package uses [Semantic Versioning](https://semver.org/).
 
+## [0.6.1] - 2026-12-17
+
+### Changed
+
+- Editor Window Title Modifier: the default title now ends with the short commit hash,
+  `{gitBranch} ({gitCommit})`. A title you saved yourself is not touched; **Reset to
+  Default** gives the new one.
+
+### Fixed
+
+- Editor Window Title Modifier: brackets right around a token with no value are left out
+  with it, so `{gitBranch} ({gitCommit})` no longer shows an empty `()` in a repository
+  with no commits yet or in a project without Git.
+
 ## [0.6.0] - 2026-12-13
 
 ### Added

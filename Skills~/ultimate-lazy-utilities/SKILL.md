@@ -86,7 +86,8 @@ open project that wins over it (`EditorUserSettings` config value `tuld_WindowTi
 the project's `UserSettings` folder). Tokens:
 `{activeScene}`, `{applicationTitle}`, `{productName}`, `{platform}`, `{unityVersion}`,
 `{gitBranch}`, `{gitCommit}`, `{p4Stream}`. A token with no value is dropped together with
-the separator before it.
+the separator before it and the brackets right around it, so `{gitBranch} ({gitCommit})`
+never leaves an empty `()`.
 
 To add a token, add a line to the `Tokens` array in `EditorWindowTitleModifier.cs` inside
 the package (only possible when the package is embedded under `Packages/`).
